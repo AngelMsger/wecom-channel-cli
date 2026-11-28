@@ -135,6 +135,12 @@ The environment identity described above does not add a step or an approval.
 The stronger checksum installer and the connector's Unix-only platform boundary
 remain product-specific requirements.
 
+## Version 0.6.1
+
+Version 0.6.1 updates standalone listener monitoring and embeds companion Skill
+0.1.18. After installing the CLI, update the systemd notify service and path
+templates to enable delivery retries. See the [upgrade notes](release-notes.md).
+
 ## Version 0.6.0
 
 Version 0.6.0 embeds companion Skill 0.1.17. It adds the unified single-profile
@@ -143,7 +149,7 @@ cross-region read retries with explicit proxy support, tuning-invariant watch
 and relay bindings, and Go-native host relay supervision (`relay check` and
 `relay notify`) with configurable freshness alerts, immediate hard failures,
 edge-triggered incident tracking, and FIFO outbox delivery. See the
-[upgrade and rollout notes](release-notes.md).
+[0.6.0 release notes](https://github.com/AngelMsger/wecom-channel-cli/blob/v0.6.0/docs/release-notes.md).
 
 ## Version 0.5.0
 

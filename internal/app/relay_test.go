@@ -258,6 +258,7 @@ func TestRelayAcceptedUnknownAndCrashNeverReplay(t *testing.T) {
 			st.DeliveryMode = relay.HTTPAccepted
 			cfg.DeliveryMode = relay.HTTPAccepted
 			cfg.RetryLimit = 5
+			cfg.TimeoutSeconds = 105
 			independent := 20
 			cfg.ScanRetryLimit, cfg.DeliveryRetryLimit = &independent, &independent
 			var saved relay.State
@@ -266,8 +267,8 @@ func TestRelayAcceptedUnknownAndCrashNeverReplay(t *testing.T) {
 				func(context.Context, broker.ScanRequest) (broker.ScanPage, error) { return p, nil },
 				func(context.Context, relay.Batch) error {
 					calls++
-					if saved.Inflight.Status != "sending" {
-						t.Fatal("not persisted before POST")
+					if saved.Inflight.Status != "sending" || saved.Inflight.TimeoutSeconds != cfg.TimeoutSeconds {
+						t.Fatal("send marker and configured timeout must be persisted before POST")
 					}
 					if outcome == "unknown" {
 						return relay.UnknownOutcome()

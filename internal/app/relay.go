@@ -389,6 +389,7 @@ func pumpRelayWithWake(ctx context.Context, cfg relay.Config, scan broker.ScanRe
 				st.Inflight.Attempts++
 				if cfg.Mode() == relay.HTTPAccepted {
 					st.Inflight.Status, st.Inflight.LastAttempt, st.Inflight.HTTPStatus = "sending", time.Now().UnixMilli(), 0
+					st.Inflight.TimeoutSeconds = cfg.TimeoutSeconds
 				}
 				st.NextDelivery = time.Now().Add(time.Duration(cfg.MinDeliverySeconds) * time.Second).UnixMilli()
 				st.Inflight.NextAttempt = time.Now().Add(relay.RetryDelay(cfg, st.Inflight.Attempts)).UnixMilli()

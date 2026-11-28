@@ -456,7 +456,11 @@ credential environment, and `RestrictAddressFamilies=AF_UNIX`. The separate
 `wecom-channel-notify-relay@.service` drains only `outbox/` via `relay notify`
 with `InaccessiblePaths=` hiding relay state and secret files; attach remote
 notification credentials and network families only in a drop-in on that notify
-service. Upgrading from v0.5.0 removes `/usr/local/libexec/wecom-channel-check-listener.py`
+service. Install the updated notify service and path units and run `systemctl daemon-reload` to
+apply the 30-second retry delay. When overriding the event count or handler
+deadline, allow the service enough time for a full batch. If a previous outage left the path unit failed,
+restart the path unit after upgrading to resume the queue.
+Upgrading from v0.5.0 removes `/usr/local/libexec/wecom-channel-check-listener.py`
 in favor of the Go binary's `relay check` and `relay notify` commands; preserve
 any per-instance drop-in threshold overrides (`--queue-age`, `--startup`,
 `--outage`, `--snapshot-age`) and migrate them to `relay check` flags.

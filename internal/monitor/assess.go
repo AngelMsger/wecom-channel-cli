@@ -150,8 +150,14 @@ func Assess(unit UnitStatus, state *relay.State, stateReadErr bool, opts Options
 	if state.Inflight != nil && state.LastDeliveryError != nil && state.Inflight.Status == "rejected" && state.Inflight.Attempts > state.LastDeliveryError.RetryLimit {
 		return fail("delivery_exhausted", ClassHard)
 	}
-	if state.Inflight != nil && state.Inflight.Status == "sending" && state.Inflight.LastAttempt > 0 && nowMs-state.Inflight.LastAttempt > (30*time.Second+opts.Grace).Milliseconds() {
-		return fail("delivery_stalled", ClassHard)
+	if d := state.Inflight; d != nil && d.Status == "sending" && d.LastAttempt > 0 {
+		timeout := d.TimeoutSeconds
+		if timeout == 0 {
+			timeout = relay.MaxDeliveryTimeoutSeconds // Existing state did not record the send deadline.
+		}
+		if nowMs-d.LastAttempt > (time.Duration(timeout)*time.Second + opts.Grace).Milliseconds() {
+			return fail("delivery_stalled", ClassHard)
+		}
 	}
 
 	depth := state.Depth()
@@ -189,12 +195,12 @@ func Assess(unit UnitStatus, state *relay.State, stateReadErr bool, opts Options
 		return fail("baseline_overdue", ClassHard)
 	}
 
-	if state.FirstFailure > 0 && nowMs-state.FirstFailure > opts.EffectiveOutage().Milliseconds() {
+	pollInterval := time.Duration(state.Coverage.PollIntervalSeconds) * time.Second
+	cycleBound := max(opts.Interval, pollInterval) + opts.ScanTimeout + opts.Grace
+	if state.FirstFailure > 0 && nowMs-state.FirstFailure > max(opts.EffectiveOutage(), cycleBound).Milliseconds() {
 		return fail("scan_outage", ClassFreshness)
 	}
 
-	pollInterval := time.Duration(state.Coverage.PollIntervalSeconds) * time.Second
-	cycleBound := max(opts.Interval, pollInterval) + opts.ScanTimeout + opts.Grace
 	freshnessBound := max(opts.FreshnessThreshold, cycleBound)
 	// Do not allow a scheduled future retry (next_scan_at) to mask staleness
 	// once last_scan_at has already exceeded the freshness bound.
@@ -203,7 +209,7 @@ func Assess(unit UnitStatus, state *relay.State, stateReadErr bool, opts Options
 	}
 
 	if state.Coverage.Backend == "poll" && (state.LastSnapshot > 0 || state.QueueLimit > 0) {
-		if state.LastSnapshot <= 0 || nowMs-state.LastSnapshot > opts.EffectiveSnapshotAge().Milliseconds() {
+		if state.LastSnapshot <= 0 || nowMs-state.LastSnapshot > max(opts.EffectiveSnapshotAge(), cycleBound).Milliseconds() {
 			return fail("snapshot_stale", ClassFreshness)
 		}
 	}

@@ -297,16 +297,17 @@ directory:
   inheriting `--freshness-threshold`, so raising only `--freshness-threshold`
   (for example to `30m`) adjusts the full freshness SLO without code changes;
   explicit `--outage` or `--snapshot-age` drop-in overrides continue to take
-  precedence. The scan-cycle floor (`max(--interval, poll_interval_seconds) +
-  --scan-timeout + --grace`, default `155s`) still prevents alerting before one
-  normal cycle completes, and a scheduled future retry (`next_scan_at`) never
+  precedence for their respective checks. All three freshness checks apply the scan-cycle floor (`max(--interval, poll_interval_seconds) +
+  --scan-timeout + --grace`, default `155s`). This allows one normal cycle to
+  complete before alerting. A scheduled future retry (`next_scan_at`) never
   masks an already stale `last_scan_at`.
 - **Immediate hard failures (`--hard-failure-threshold 0s`)**: an uninstalled or
   unloaded expected service (`service_missing`), inactive/exited relay
   (`relay_down`), pause mismatch (`pause_mismatch`), active local broker
   unavailability (`broker_unavailable` when `first_scan_failure_at > 0` and the
   current scan error is `BROKER_UNREACHABLE`), blocked scan or terminal delivery
-  error (`blocked`), unknown/exhausted/stalled delivery, full queue
+  error (`blocked`), unknown/exhausted/stalled delivery (a send may run until its recorded deadline
+  plus grace; older states use the supported 120s maximum), full queue
   (`queue_full`), queued backlog past `--queue-age` (default `300s`; a single
   freshly queued item does not alert), missing/unreadable state or overdue
   initial baseline past `--startup` (default `300s`) alert on first observation
@@ -325,7 +326,13 @@ directory:
   `wecom-channel-cli relay notify` to drain queued event files in strict FIFO
   order, removing each file only after delivery succeeds. Even if the notifier
   service is slow or temporarily stopped while an incident opens and recovers,
-  both records remain intact and are delivered in order once it resumes.
+  both records remain intact and are delivered in order once it resumes. The
+  probe records the incident and its pending notification together. After an
+  interruption, run the next check with the same state and outbox paths. A JSON
+  drain keeps its batch until stdout accepts the complete result. NDJSON and
+  executable handlers acknowledge each event separately. A crash after the
+  receiver accepts an event can replay its ID; receivers can deduplicate that ID.
+  The systemd notification service retries failed deliveries after 30 seconds.
 
 Use a per-instance service drop-in to adjust probe arguments to the provisioned
 rate, scope, queue limit, and freshness objective. For a deliberately paused

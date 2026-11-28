@@ -40,15 +40,16 @@ type Batch struct {
 }
 
 type Delivery struct {
-	Batch       Batch  `json:"batch"`
-	Attempts    int    `json:"attempts"`
-	NextAttempt int64  `json:"next_attempt_at"`
-	Status      string `json:"status,omitempty"`
-	LastAttempt int64  `json:"last_attempt_at,omitempty"`
-	HTTPStatus  int    `json:"http_status,omitempty"`
-	Evidence    string `json:"evidence,omitempty"`
-	Failure     string `json:"terminal_error,omitempty"`
-	QueuedAt    int64  `json:"queued_at,omitempty"`
+	TimeoutSeconds int    `json:"timeout_seconds,omitempty"`
+	Batch          Batch  `json:"batch"`
+	Attempts       int    `json:"attempts"`
+	NextAttempt    int64  `json:"next_attempt_at"`
+	Status         string `json:"status,omitempty"`
+	LastAttempt    int64  `json:"last_attempt_at,omitempty"`
+	HTTPStatus     int    `json:"http_status,omitempty"`
+	Evidence       string `json:"evidence,omitempty"`
+	Failure        string `json:"terminal_error,omitempty"`
+	QueuedAt       int64  `json:"queued_at,omitempty"`
 }
 
 type Receipt struct {
@@ -427,7 +428,7 @@ func (s State) Validate() error {
 		if receipts[d.Batch.ID] || (s.DeliveryMode == "" && d.Status != "") || (d.Status != "" && d.Status != "sending" && d.Status != "unknown" && d.Status != "rejected") || (d.Status != "" && d.Attempts < 1) {
 			return stateError()
 		}
-		if d.QueuedAt < 0 || d.Attempts < 0 || d.Attempts > 21 || d.Batch.Version != 1 || d.Batch.Identity != s.Identity || len(d.Batch.Threads) == 0 || !validBatchID(d.Batch) {
+		if d.TimeoutSeconds < 0 || d.TimeoutSeconds > MaxDeliveryTimeoutSeconds || d.QueuedAt < 0 || d.Attempts < 0 || d.Attempts > 21 || d.Batch.Version != 1 || d.Batch.Identity != s.Identity || len(d.Batch.Threads) == 0 || !validBatchID(d.Batch) {
 			return stateError()
 		}
 		for _, t := range d.Batch.Threads {

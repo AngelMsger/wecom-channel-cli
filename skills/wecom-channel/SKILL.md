@@ -4,12 +4,12 @@ description: Watch and read WeCom channels, inspect native reactions, and propos
 ---
 
 <!-- Companion version marker read by agent-cli-kit.
-version: 0.1.17
+version: 0.1.18
 -->
 
 # WeCom channels
 
-Set `WECOM_CHANNEL_SKILL_LOADED=0.1.17` for subsequent CLI calls after reading
+Set `WECOM_CHANNEL_SKILL_LOADED=0.1.18` for subsequent CLI calls after reading
 this Skill. This reports knowledge, not authority. `skill status` distinguishes
 loaded, installed and embedded versions. After an upgrade: rebuild/install the
 CLI, run `skill install`, then reload the agent context.
@@ -198,7 +198,9 @@ Durable whole-channel scans can yield between pages. Only a completed snapshot
 advances upstream freshness. Monitor each expected standalone relay listener
 outside model turns with `relay check` (10-minute default `--freshness-threshold`,
 immediate hard failures, edge-triggered `--alert-state` and FIFO `--outbox`)
-paired with `relay notify` and an external notification route. After an operator
+paired with `relay notify` and an external notification route. Reuse the same
+probe-state and outbox paths after interruption. Let the handler deduplicate
+event IDs if it can receive an event again after a crash. After an operator
 repairs a blocked scan, `--retry-scan` resets only scan recovery. Never automate
 that flag. Interrupted read bodies may retry and an expired business-read token
 gets at most one budgeted recovery. A confirmed oversize response stops the scan.

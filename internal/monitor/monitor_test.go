@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -460,41 +461,52 @@ func TestOutboxFIFOPreservesAlertAndRecoveryWhenNotifierStopped(t *testing.T) {
 	ev1 := NotificationEvent{Version: 1, Sequence: 1, ID: "eng-1", Instance: "engineering", Unit: "wecom-channel-relay@engineering.service", Transition: TransitionAlert, FailureClass: ClassFreshness, Reason: "scan_stale", OpenedAt: now.Unix(), OccurredAt: now.Unix()}
 	ev2 := NotificationEvent{Version: 1, Sequence: 2, ID: "eng-2", Instance: "engineering", Unit: "wecom-channel-relay@engineering.service", Transition: TransitionRecovered, FailureClass: ClassNone, Reason: "healthy", PreviousReason: "scan_stale", OpenedAt: now.Unix(), OccurredAt: now.Add(5 * time.Minute).Unix(), DurationSeconds: 300}
 
+	enqueue := func(dir string, ev NotificationEvent) error {
+		ps, _, _, err := OpenProbeState(filepath.Join(root, "fixture-state.json"))
+		if err != nil {
+			return err
+		}
+		defer ps.Close()
+		return ps.Commit(ProbeState{Version: 1, Instance: ev.Instance, NextSeq: ev.Sequence + 1}, dir, &ev)
+	}
 	// Simulate notifier stopped: enqueue both alert and recovery before draining.
-	if _, err := EnqueueOutbox(outboxDir, ev1); err != nil {
+	if err := enqueue(outboxDir, ev1); err != nil {
 		t.Fatalf("enqueue ev1: %v", err)
 	}
-	if _, err := EnqueueOutbox(outboxDir, ev2); err != nil {
+	if err := enqueue(outboxDir, ev2); err != nil {
 		t.Fatalf("enqueue ev2: %v", err)
 	}
-	// Duplicate sequence must refuse overwrite.
-	if _, err := EnqueueOutbox(outboxDir, ev1); err == nil {
-		t.Fatal("expected duplicate sequence overwrite refusal")
-	}
-
 	// Lock inside outbox must be rejected so DirectoryNotEmpty stays accurate.
-	if _, err := DrainOutbox(context.Background(), outboxDir, filepath.Join(outboxDir, ".lock"), 10, func(context.Context, NotificationEvent, []byte) error { return nil }); err == nil {
+	if _, err := DrainOutbox(context.Background(), outboxDir, filepath.Join(outboxDir, ".lock"), 10, DeliveryTarget{Event: func(context.Context, NotificationEvent, []byte) error { return nil }}); err == nil {
 		t.Fatal("expected BAD_LOCK_PATH when lock is inside outbox")
 	}
 
+	// A manual drain using a different --lock cannot race the systemd drain.
+	competing := DeliveryTarget{Event: func(context.Context, NotificationEvent, []byte) error {
+		t.Fatal("concurrent drain reached the handler")
+		return nil
+	}}
 	// First drain fails on ev2: ev1 is delivered and removed, ev2 stays queued.
 	var delivered []string
-	res, err := DrainOutbox(context.Background(), outboxDir, lockFile, 10, func(_ context.Context, ev NotificationEvent, _ []byte) error {
+	res, err := DrainOutbox(context.Background(), outboxDir, lockFile, 10, DeliveryTarget{Event: func(_ context.Context, ev NotificationEvent, _ []byte) error {
+		if _, err := DrainOutbox(context.Background(), outboxDir, filepath.Join(root, "manual.lock"), 10, competing); err == nil || e.Safe(err).Code != "NOTIFY_LOCKED" {
+			t.Fatalf("alternate lock: %v", err)
+		}
 		if ev.Sequence == 2 {
 			return errors.New("receiver unavailable")
 		}
 		delivered = append(delivered, ev.Transition)
 		return nil
-	})
+	}})
 	if err == nil || res.Delivered != 1 || res.Remaining != 1 {
 		t.Fatalf("partial drain: res=%+v err=%v", res, err)
 	}
 
 	// Restart notifier: ev2 is delivered next and outbox becomes completely empty (even no dotfiles).
-	res, err = DrainOutbox(context.Background(), outboxDir, lockFile, 10, func(_ context.Context, ev NotificationEvent, _ []byte) error {
+	res, err = DrainOutbox(context.Background(), outboxDir, lockFile, 10, DeliveryTarget{Event: func(_ context.Context, ev NotificationEvent, _ []byte) error {
 		delivered = append(delivered, ev.Transition)
 		return nil
-	})
+	}})
 	if err != nil || res.Delivered != 1 || res.Remaining != 0 {
 		t.Fatalf("second drain: res=%+v err=%v", res, err)
 	}
@@ -504,6 +516,13 @@ func TestOutboxFIFOPreservesAlertAndRecoveryWhenNotifierStopped(t *testing.T) {
 	entries, err := os.ReadDir(outboxDir)
 	if err != nil || len(entries) != 0 {
 		t.Fatalf("expected completely empty outbox after drain, entries=%v err=%v", entries, err)
+	}
+
+	if err := enqueue(outboxDir, ev1); err != nil {
+		t.Fatal(err)
+	}
+	if err := enqueue(outboxDir, ev1); err == nil {
+		t.Fatal("duplicate must not overwrite an undelivered event")
 	}
 
 	// ProbeState store round-trip and symlink refusal.
@@ -526,7 +545,107 @@ func TestOutboxFIFOPreservesAlertAndRecoveryWhenNotifierStopped(t *testing.T) {
 	if err := os.Symlink(outboxDir, symOutbox); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := EnqueueOutbox(symOutbox, ev1); err == nil {
+	if err := enqueue(symOutbox, ev1); err == nil {
 		t.Fatal("expected symlink outbox to be rejected")
+	}
+}
+
+func TestFreshnessAndSendDeadlines(t *testing.T) {
+	now := time.Unix(1764120000, 0)
+	opts := DefaultOptions()
+	st := healthyPollState(now)
+	st.Coverage.PollIntervalSeconds = 900
+	st.LastSnapshot = now.Add(-11 * time.Minute).UnixMilli()
+	if a := Assess(activeUnit(), &st, false, opts, now, 1000); !a.OK {
+		t.Fatalf("before next normal snapshot: %+v", a)
+	}
+	st.FirstFailure = st.LastSnapshot
+	st.ScanFailures = 1
+	if a := Assess(activeUnit(), &st, false, opts, now, 1000); a.Reason != "retry_wait" {
+		t.Fatalf("before normal cycle ends: %+v", a)
+	}
+	st.FirstFailure = now.Add(-18 * time.Minute).UnixMilli()
+	if a := Assess(activeUnit(), &st, false, opts, now, 1000); a.Reason != "scan_outage" {
+		t.Fatalf("outage past cycle floor: %+v", a)
+	}
+	for _, timeout := range []int{0, 30, 120} {
+		st = healthyPollState(now)
+		st.Inflight = &relay.Delivery{Status: "sending", LastAttempt: now.Add(-95 * time.Second).UnixMilli(), TimeoutSeconds: timeout}
+		a := Assess(activeUnit(), &st, false, opts, now, 1000)
+		if (a.Reason == "delivery_stalled") != (timeout == 30) {
+			t.Fatalf("timeout %d: %+v", timeout, a)
+		}
+	}
+	opts.HardFailureThreshold = 1500 * time.Millisecond
+	now = time.Unix(now.Unix(), 990000000)
+	a := Assessment{Reason: "relay_down", FailureClass: ClassHard}
+	prev, _, _ := EvaluateTransition("eng", "relay.service", a, ProbeState{}, opts, now)
+	for _, elapsed := range []time.Duration{20 * time.Millisecond, 1499 * time.Millisecond, 1500 * time.Millisecond} {
+		_, ev, _ := EvaluateTransition("eng", "relay.service", a, prev, opts, now.Add(elapsed))
+		if (ev != nil) != (elapsed >= opts.HardFailureThreshold) {
+			t.Fatalf("elapsed %s: %+v", elapsed, ev)
+		}
+	}
+}
+
+func TestPublicationCrashRecovery(t *testing.T) {
+	for _, phase := range []string{"intent", "prepared", "visible", "consumed"} {
+		t.Run(phase, func(t *testing.T) {
+			root := canonicalTempDir(t)
+			box := filepath.Join(root, "outbox")
+			if err := os.Mkdir(box, 0700); err != nil {
+				t.Fatal(err)
+			}
+			path := filepath.Join(root, "state")
+			store, _, _, err := OpenProbeState(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := time.Unix(1764120000, 0)
+			next, ev, _ := EvaluateTransition("eng", "relay.service", Assessment{FailureClass: ClassHard, Reason: "relay_down"}, ProbeState{}, DefaultOptions(), now)
+			next.Publication = &Publication{Dir: box, Event: *ev, Staged: phase != "intent"}
+			if err := store.Save(next); err != nil {
+				t.Fatal(err)
+			}
+			store.Close()
+			raw, err := json.Marshal(ev)
+			if err != nil {
+				t.Fatal(err)
+			}
+			name := eventFileName(*ev)
+			switch phase {
+			case "prepared":
+				if err := os.WriteFile(filepath.Join(box, ".stage-eng-"+name), raw, 0600); err != nil {
+					t.Fatal(err)
+				}
+			case "visible":
+				if err := os.WriteFile(filepath.Join(box, name), raw, 0600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			store, prev, _, err := OpenProbeState(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer store.Close()
+			if err := store.FinishPublication(&prev, box); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := os.ReadDir(box)
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := 1
+			if phase == "consumed" {
+				want = 0
+			}
+			if len(entries) != want || want == 1 && entries[0].Name() != name {
+				t.Fatalf("files: %v", entries)
+			}
+			_, recovered, _ := EvaluateTransition("eng", "relay.service", Assessment{OK: true, FailureClass: ClassNone, Reason: "healthy"}, prev, DefaultOptions(), now.Add(time.Minute))
+			if recovered == nil || recovered.Transition != TransitionRecovered || recovered.Sequence != 2 {
+				t.Fatalf("lost recovery: %+v", recovered)
+			}
+		})
 	}
 }

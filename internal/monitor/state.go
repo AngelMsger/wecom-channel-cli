@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"fmt"
+	"path/filepath"
 	"time"
 )
 
@@ -31,12 +32,22 @@ type Incident struct {
 // PendingHard tracks a hard failure waiting for an optional non-zero
 // HardFailureThreshold before opening an incident.
 type PendingHard struct {
-	Reason      string `json:"reason"`
-	FirstSeenAt int64  `json:"first_seen_at"`
+	Reason         string `json:"reason"`
+	FirstSeenAt    int64  `json:"first_seen_at"`
+	FirstSeenNanos int    `json:"first_seen_nanos,omitempty"`
+}
+
+// Publication records the event in the same commit as its incident. After the
+// staged file is durable, a single rename makes it visible to the notifier.
+type Publication struct {
+	Dir    string            `json:"dir"`
+	Event  NotificationEvent `json:"event"`
+	Staged bool              `json:"staged,omitempty"`
 }
 
 // ProbeState persists edge-triggered alert state for one listener instance.
 type ProbeState struct {
+	Publication   *Publication `json:"publication,omitempty"`
 	Version       int          `json:"version"`
 	Instance      string       `json:"instance"`
 	NextSeq       uint64       `json:"next_seq"`
@@ -96,7 +107,10 @@ func (s ProbeState) Validate() bool {
 			return false
 		}
 	}
-	if s.PendingHard != nil && (s.PendingHard.Reason == "" || s.PendingHard.FirstSeenAt <= 0) {
+	if p := s.Publication; p != nil && (!filepath.IsAbs(p.Dir) || filepath.Clean(p.Dir) != p.Dir || !p.Event.Validate() || p.Event.Instance != s.Instance || p.Event.Sequence != s.NextSeq-1) {
+		return false
+	}
+	if s.PendingHard != nil && (s.PendingHard.Reason == "" || s.PendingHard.FirstSeenAt <= 0 || s.PendingHard.FirstSeenNanos < 0 || s.PendingHard.FirstSeenNanos >= 1e9) {
 		return false
 	}
 	return true
@@ -176,11 +190,11 @@ func EvaluateTransition(instance, unit string, a Assessment, prev ProbeState, op
 			return true
 		}
 		if next.PendingHard == nil {
-			next.PendingHard = &PendingHard{Reason: reason, FirstSeenAt: nowSec}
+			next.PendingHard = &PendingHard{Reason: reason, FirstSeenAt: nowSec, FirstSeenNanos: now.Nanosecond()}
 			return false
 		}
 		next.PendingHard.Reason = reason
-		return nowSec-next.PendingHard.FirstSeenAt >= int64(opts.HardFailureThreshold.Seconds())
+		return now.Sub(time.Unix(next.PendingHard.FirstSeenAt, int64(next.PendingHard.FirstSeenNanos))) >= opts.HardFailureThreshold
 	}
 
 	makeEvent := func(transition string, class FailureClass, reason, prevReason string, openedAt, duration int64) *NotificationEvent {
