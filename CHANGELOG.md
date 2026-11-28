@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.6.1] — 2026-11-29
+
+- Commit each listener incident and its pending notification together. Resume interrupted publication without repeating an already queued event.
+- Retain the JSON batch when stdout fails. Serialize manual and systemd drains of the same outbox. Retry failed notification handlers after 30 seconds and allow each handler its full timeout.
+- Apply the polling-cycle floor to scan and snapshot freshness, respect the configured webhook deadline, and preserve fractional hard-failure delays. Update the companion Skill to 0.1.18.
+
 ## [0.6.0] — 2026-11-28
 
 ### Added
@@ -285,7 +291,8 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.1...HEAD
+[0.6.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.3...v0.4.4
