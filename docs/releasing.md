@@ -135,12 +135,22 @@ The environment identity described above does not add a step or an approval.
 The stronger checksum installer and the connector's Unix-only platform boundary
 remain product-specific requirements.
 
+## Version 0.6.0
+
+Version 0.6.0 embeds companion Skill 0.1.17. It adds the unified single-profile
+workflow (`connect`, `listen`, `serve`, `status`, `auth logout`), resilient
+cross-region read retries with explicit proxy support, tuning-invariant watch
+and relay bindings, and Go-native host relay supervision (`relay check` and
+`relay notify`) with configurable freshness alerts, immediate hard failures,
+edge-triggered incident tracking, and FIFO outbox delivery. See the
+[upgrade and rollout notes](release-notes.md).
+
 ## Version 0.5.0
 
 Version 0.5.0 embeds companion Skill 0.1.15. Durable relays can resume
 whole-channel scans across rate windows and broker restarts. Linux hosts can
 monitor each expected listener independently of the broker. See the
-[upgrade and rollout notes](release-notes.md).
+[0.5.0 release notes](https://github.com/AngelMsger/wecom-channel-cli/blob/v0.5.0/docs/release-notes.md).
 
 ## Version 0.4.4
 
