@@ -7,12 +7,12 @@ callbacks, native emoji reactions, and exact-intent operator approvals.
 Install or upgrade:
 
 ```sh
-npm install -g @angelmsger/wecom-channel-cli@0.5.0
+npm install -g @angelmsger/wecom-channel-cli@0.6.0
 wecom-channel-cli auth guide
 wecom-channel-cli skill install
 ```
 
-For single-operator, container, or Grok deployments on this branch, start with
+For single-operator, container, or Grok deployments, start with
 `connect --bot-id BOT_ID`, then run `listen --channel NAME` (foreground NDJSON)
 or `serve --channel NAME --save` (single-process daemon with local CLI sockets,
 concurrent cross-region polling, and optional webhook delivery), monitor health

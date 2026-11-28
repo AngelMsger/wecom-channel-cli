@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] — 2026-11-28
+
 ### Added
 
 - Add the unified single-profile workflow (`connect`, `listen`, `serve`, `status`, `auth logout`) backed by a single `profile.yaml` ([deploy/profile.example.yaml](deploy/profile.example.yaml)) and `agent-cli-kit/credstore`:
@@ -12,7 +14,6 @@
   - `status` performs real `flock`-based liveness probing on `serve.lock`, reports per-channel health and webhook counters, and supports `--check --max-stale` for host supervision.
 - Add explicit proxy support (`upstream_proxy` / `proxy_url` / `--proxy` supporting `http`, `https`, `socks5`, `socks5h`) without inheriting ambient `HTTP_PROXY`/`HTTPS_PROXY` environment variables.
 - Add configurable `scan_retry_limit: -1` (unlimited steady-state exponential backoff capped at 5m), `on_uncertain: skip|retry|halt` for `http_accepted` webhooks, bounded `network_reason` failure diagnostics, and concurrent reply fetching (`poll_concurrency`, default 4).
-
 - Add Go-native host relay supervision (`relay check` and `relay notify`, replacing `deploy/check-listener.py`) with a configurable 10-minute default freshness alert threshold (`--freshness-threshold`), independent immediate hard failures (`service_missing`, `relay_down`, active `broker_unavailable`, `blocked`, delivery/queue/startup failures), edge-triggered incident state (`--alert-state`), and immutable FIFO outbox delivery (`--outbox`, drained by `deploy/wecom-channel-notify-relay@.path` and `.service`).
 
 ### Fixed
@@ -284,7 +285,11 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.4...v0.5.0
+[0.4.4]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.3...v0.4.4
+[0.4.3]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.2...v0.4.3
 [0.4.2]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.1...v0.4.2
 [0.4.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.3.0...v0.4.0
