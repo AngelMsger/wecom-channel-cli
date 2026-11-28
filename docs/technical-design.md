@@ -529,9 +529,13 @@ delivery/queue/startup failures) stay immediate and independent. Backoff
 (`alert`, single freshness-to-hard `escalated`, and cause-verified `recovered`)
 are tracked in a separate private `probe-state.json` and enqueued as immutable
 sequence-numbered files in a bounded FIFO outbox drained by `relay notify` via
-`wecom-channel-notify-relay@.path` and `.service`. Removing delivered records
-only after exit `0` preserves alert and recovery ordering even when the
-notification service is slow or temporarily stopped.
+`wecom-channel-notify-relay@.path` and `.service`. The probe commits the incident and pending event
+together, stages the event in a hidden file, records that the stage is durable,
+and renames it into view. After a restart it can finish that rename without
+recreating an event the notifier already consumed. A JSON drain acknowledges
+its batch after the complete stdout write. NDJSON and executable handlers
+acknowledge per event. Handlers can deduplicate event IDs across a crash
+between their own successful delivery and local acknowledgment.
 
 These deployment units are specific to the channel broker/relay. The sibling
 CLIs are direct service clients, so their transport/retry contracts and the kit

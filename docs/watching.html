@@ -254,15 +254,16 @@ inside the threshold emit nothing. <code>--outage</code> and <code>--snapshot-ag
 inheriting <code>--freshness-threshold</code>, so raising only <code>--freshness-threshold</code>
 (for example to <code>30m</code>) adjusts the full freshness SLO without code changes;
 explicit <code>--outage</code> or <code>--snapshot-age</code> drop-in overrides continue to take
-precedence. The scan-cycle floor (<code>max(--interval, poll_interval_seconds) + --scan-timeout + --grace</code>, default <code>155s</code>) still prevents alerting before one
-normal cycle completes, and a scheduled future retry (<code>next_scan_at</code>) never
+precedence for their respective checks. All three freshness checks apply the scan-cycle floor (<code>max(--interval, poll_interval_seconds) + --scan-timeout + --grace</code>, default <code>155s</code>). This allows one normal cycle to
+complete before alerting. A scheduled future retry (<code>next_scan_at</code>) never
 masks an already stale <code>last_scan_at</code>.</li>
 <li><strong>Immediate hard failures (<code>--hard-failure-threshold 0s</code>)</strong>: an uninstalled or
 unloaded expected service (<code>service_missing</code>), inactive/exited relay
 (<code>relay_down</code>), pause mismatch (<code>pause_mismatch</code>), active local broker
 unavailability (<code>broker_unavailable</code> when <code>first_scan_failure_at &gt; 0</code> and the
 current scan error is <code>BROKER_UNREACHABLE</code>), blocked scan or terminal delivery
-error (<code>blocked</code>), unknown/exhausted/stalled delivery, full queue
+error (<code>blocked</code>), unknown/exhausted/stalled delivery (a send may run until its recorded deadline
+plus grace; older states use the supported 120s maximum), full queue
 (<code>queue_full</code>), queued backlog past <code>--queue-age</code> (default <code>300s</code>; a single
 freshly queued item does not alert), missing/unreadable state or overdue
 initial baseline past <code>--startup</code> (default <code>300s</code>) alert on first observation
@@ -281,7 +282,13 @@ and recover cleanly). <code>starting</code> and <code>retry_wait</code> never co
 <code>wecom-channel-cli relay notify</code> to drain queued event files in strict FIFO
 order, removing each file only after delivery succeeds. Even if the notifier
 service is slow or temporarily stopped while an incident opens and recovers,
-both records remain intact and are delivered in order once it resumes.</li>
+both records remain intact and are delivered in order once it resumes. The
+probe records the incident and its pending notification together. After an
+interruption, run the next check with the same state and outbox paths. A JSON
+drain keeps its batch until stdout accepts the complete result. NDJSON and
+executable handlers acknowledge each event separately. A crash after the
+receiver accepts an event can replay its ID; receivers can deduplicate that ID.
+The systemd notification service retries failed deliveries after 30 seconds.</li>
 </ul>
 <p>Use a per-instance service drop-in to adjust probe arguments to the provisioned
 rate, scope, queue limit, and freshness objective. For a deliberately paused

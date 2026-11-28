@@ -5,7 +5,8 @@ Description=Watch queued WeCom listener %i edge notifications
 DirectoryNotEmpty=/var/lib/wecom-health-relay-%i/outbox
 Unit=wecom-channel-notify-relay@%i.service
 TriggerLimitIntervalSec=60s
-TriggerLimitBurst=10
+# A full queue can require ten rapid, successful drains.
+TriggerLimitBurst=20
 
 [Install]
 WantedBy=multi-user.target

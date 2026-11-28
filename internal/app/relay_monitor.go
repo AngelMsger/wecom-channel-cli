@@ -95,6 +95,24 @@ func (s *appState) relayCheckCommand() *cobra.Command {
 			}
 		}
 
+		var store *monitor.ProbeStateStore
+		var prev monitor.ProbeState
+		if alertStatePath != "" {
+			var exists bool
+			var err error
+			store, prev, exists, err = monitor.OpenProbeState(alertStatePath)
+			if err != nil {
+				return err
+			}
+			defer store.Close()
+			if exists && prev.Instance != instance {
+				return e.New(e.CategoryConfig, "PROBE_STATE_MISMATCH", "Alert state file belongs to a different listener instance.")
+			}
+			if err := store.FinishPublication(&prev, outboxDir); err != nil {
+				return err
+			}
+		}
+
 		deps := s.monitorDeps
 		if deps.queryUnit == nil {
 			deps = defaultRelayMonitorDeps()
@@ -127,22 +145,9 @@ func (s *appState) relayCheckCommand() *cobra.Command {
 		var queuedEvent *monitor.NotificationEvent
 		var activeIncident *monitor.Incident
 
-		if alertStatePath != "" {
-			store, prev, exists, err := monitor.OpenProbeState(alertStatePath)
-			if err != nil {
-				return err
-			}
-			defer store.Close()
-			if exists && prev.Instance != instance {
-				return e.New(e.CategoryConfig, "PROBE_STATE_MISMATCH", "Alert state file belongs to a different listener instance.")
-			}
+		if store != nil {
 			next, ev, tr := monitor.EvaluateTransition(instance, unitName, assessment, prev, opts, now)
-			if ev != nil && outboxDir != "" {
-				if _, err := monitor.EnqueueOutbox(outboxDir, *ev); err != nil {
-					return err
-				}
-			}
-			if err := store.Save(next); err != nil {
+			if err := store.Commit(next, outboxDir, ev); err != nil {
 				return err
 			}
 			transition = tr
@@ -209,28 +214,26 @@ func (s *appState) relayNotifyCommand() *cobra.Command {
 			return e.New(e.CategoryUsage, "BAD_ARGS", "Extra arguments require --exec.")
 		}
 
-		var deliver func(context.Context, monitor.NotificationEvent, []byte) error
+		var target monitor.DeliveryTarget
 		if execPath != "" {
 			var err error
-			deliver, err = monitor.ExecDeliverer(execPath, args, execTimeout)
+			target.Event, err = monitor.ExecDeliverer(execPath, args, execTimeout)
 			if err != nil {
 				return err
 			}
-		} else {
-			deliver = func(_ context.Context, _ monitor.NotificationEvent, raw []byte) error {
-				if s.format == "ndjson" {
-					_, err := fmt.Fprintln(cmd.OutOrStdout(), string(bytes.TrimSpace(raw)))
-					return err
-				}
-				return nil
+		} else if s.format == "ndjson" {
+			target.Event = func(_ context.Context, _ monitor.NotificationEvent, raw []byte) error {
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), string(bytes.TrimSpace(raw)))
+				return err
 			}
+		} else {
+			target.Batch = func(res monitor.DrainResult) error { return s.emit(cmd, res) }
 		}
-
-		res, err := monitor.DrainOutbox(cmd.Context(), outboxDir, lockPath, maxEvents, deliver)
+		res, err := monitor.DrainOutbox(cmd.Context(), outboxDir, lockPath, maxEvents, target)
 		if err != nil {
 			return e.Safe(err).WithDetails(res)
 		}
-		if execPath == "" && s.format == "ndjson" {
+		if execPath == "" {
 			return nil
 		}
 		return s.emit(cmd, res)

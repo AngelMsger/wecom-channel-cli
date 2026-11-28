@@ -3,8 +3,6 @@ package monitor
 import (
 	"bytes"
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -118,69 +116,77 @@ func listOutboxFiles(dir string) ([]string, error) {
 	return files, nil
 }
 
-// EnqueueOutbox durably writes one immutable edge event file into dir so slow
-// or stopped notifiers still observe every alert and recovery in FIFO order.
-func EnqueueOutbox(dir string, ev NotificationEvent) (string, error) {
-	if !ev.Validate() {
-		return "", e.New(e.CategoryInternal, "OUTBOX_EVENT_INVALID", "Refusing to enqueue invalid alert event.")
-	}
-	if dir == "" {
-		return "", e.New(e.CategoryUsage, "BAD_OUTBOX", "Outbox directory is required.")
+// Commit records an incident and its publication intent together. Only the
+// probe owns the hidden staged file; the notifier consumes visible JSON files.
+func (s *ProbeStateStore) Commit(next ProbeState, dir string, ev *NotificationEvent) error {
+	if ev == nil || dir == "" {
+		return s.Save(next)
 	}
 	resolved, err := securefs.EnsurePrivateDir(dir, true)
 	if err != nil {
-		return "", err
+		return err
 	}
-	existing, err := listOutboxFiles(resolved)
-	if err != nil {
-		return "", e.New(e.CategoryInternal, "OUTBOX_READ", "Could not inspect alert outbox.")
+	next.Publication = &Publication{Dir: resolved, Event: *ev}
+	if err := s.Save(next); err != nil {
+		return err
 	}
-	if len(existing) >= MaxOutboxEvents {
-		return "", e.New(e.CategoryRateLimit, "OUTBOX_FULL", "The alert outbox reached its capacity limit; repair the notification unit before new events can queue.")
+	return s.FinishPublication(&next, dir)
+}
+
+// FinishPublication resumes an interrupted commit under the probe-state lock.
+// When Staged is durable, a missing stage means its rename already happened,
+// even if a concurrent notifier has since consumed the visible file.
+func (s *ProbeStateStore) FinishPublication(st *ProbeState, dir string) error {
+	p := st.Publication
+	if p == nil {
+		return nil
 	}
-	target := filepath.Join(resolved, eventFileName(ev))
-	if _, err := os.Lstat(target); err == nil {
-		return "", e.New(e.CategoryInternal, "OUTBOX_EXISTS", "Refusing to overwrite an undelivered alert event.")
+	abs, err := filepath.Abs(dir)
+	if dir == "" || err != nil || abs != p.Dir {
+		return e.New(e.CategoryConfig, "PROBE_OUTBOX_MISMATCH", "Use the original outbox to finish publishing the pending notification.")
+	}
+	if err := securefs.Directory(abs, true, false); err != nil {
+		return err
+	}
+	target := filepath.Join(abs, eventFileName(p.Event))
+	stage := filepath.Join(abs, ".stage-"+p.Event.Instance+"-"+eventFileName(p.Event))
+	if !p.Staged {
+		files, err := listOutboxFiles(abs)
+		if err != nil {
+			return err
+		}
+		if len(files) >= MaxOutboxEvents {
+			return e.New(e.CategoryRateLimit, "OUTBOX_FULL", "Drain the full outbox to resume the pending notification.")
+		}
+		raw, err := json.Marshal(p.Event)
+		if err != nil {
+			return err
+		}
+		if err := securefs.WriteAtomic(stage, append(raw, '\n')); err != nil {
+			return err
+		}
+		p.Staged = true
+		if err := s.Save(*st); err != nil {
+			return err
+		}
+	}
+	if _, err := os.Lstat(stage); err == nil {
+		if _, err := os.Lstat(target); err == nil {
+			return e.New(e.CategoryInternal, "OUTBOX_EXISTS", "Refusing to overwrite an undelivered alert event.")
+		} else if !os.IsNotExist(err) {
+			return err
+		}
+		if err := os.Rename(stage, target); err != nil {
+			return err
+		}
 	} else if !os.IsNotExist(err) {
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not inspect target outbox event path.")
+		return err
 	}
-	raw, err := json.Marshal(ev)
-	if err != nil {
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not serialize alert event.")
+	if err := syncDir(abs); err != nil {
+		return err
 	}
-	raw = append(raw, '\n')
-	nonce := make([]byte, 8)
-	if _, err := rand.Read(nonce); err != nil {
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not allocate temporary alert event file.")
-	}
-	tmp := filepath.Join(resolved, ".tmp-"+hex.EncodeToString(nonce))
-	fd, err := unix.Open(tmp, unix.O_WRONLY|unix.O_CREAT|unix.O_EXCL|unix.O_NOFOLLOW|unix.O_CLOEXEC, 0600)
-	if err != nil {
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not create temporary alert event file.")
-	}
-	f := os.NewFile(uintptr(fd), tmp)
-	if _, err := f.Write(raw); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmp)
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not write alert event file.")
-	}
-	if err := f.Sync(); err != nil {
-		_ = f.Close()
-		_ = os.Remove(tmp)
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not sync alert event file.")
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(tmp)
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not close alert event file.")
-	}
-	if err := os.Rename(tmp, target); err != nil {
-		_ = os.Remove(tmp)
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not commit alert event into outbox.")
-	}
-	if err := syncDir(resolved); err != nil {
-		return "", e.New(e.CategoryInternal, "OUTBOX_WRITE", "Could not sync alert outbox directory.")
-	}
-	return target, nil
+	st.Publication = nil
+	return s.Save(*st)
 }
 
 // DrainResult summarizes one FIFO drain pass of the alert outbox.
@@ -190,14 +196,23 @@ type DrainResult struct {
 	Events    []NotificationEvent `json:"events"`
 }
 
+// DeliveryTarget acknowledges either individual events or one complete JSON batch.
+type DeliveryTarget struct {
+	Event func(context.Context, NotificationEvent, []byte) error
+	Batch func(DrainResult) error
+}
+
 // DrainOutbox delivers queued event files in strict sequence order and removes
 // each file only after deliver returns nil. On the first delivery failure it
 // stops immediately without removing the failed or subsequent events.
 //
 // The lock file must live outside dir so systemd DirectoryNotEmpty= remains
 // accurate when the outbox drains to zero events.
-func DrainOutbox(ctx context.Context, dir, lockPath string, maxEvents int, deliver func(context.Context, NotificationEvent, []byte) error) (DrainResult, error) {
+func DrainOutbox(ctx context.Context, dir, lockPath string, maxEvents int, target DeliveryTarget) (DrainResult, error) {
 	result := DrainResult{Events: []NotificationEvent{}}
+	if (target.Event == nil) == (target.Batch == nil) {
+		return result, e.New(e.CategoryInternal, "NOTIFY_TARGET", "Select one notification delivery target.")
+	}
 	if dir == "" {
 		return result, e.New(e.CategoryUsage, "BAD_OUTBOX", "Outbox directory is required.")
 	}
@@ -231,10 +246,23 @@ func DrainOutbox(ctx context.Context, dir, lockPath string, maxEvents int, deliv
 		if err := securefs.Directory(filepath.Dir(absDir), true, false); err != nil {
 			return result, err
 		}
+		if target.Batch != nil {
+			return result, target.Batch(result)
+		}
 		return result, nil
 	}
 	if err := securefs.Directory(absDir, true, false); err != nil {
 		return result, err
+	}
+	// The systemd unit and manual CLI may use different external lock files.
+	// Flock the queue itself to serialize them without adding a watched entry.
+	fd, err := unix.Open(absDir, unix.O_DIRECTORY|unix.O_NOFOLLOW|unix.O_RDONLY|unix.O_CLOEXEC, 0)
+	if err != nil {
+		return result, err
+	}
+	defer unix.Close(fd)
+	if err := unix.Flock(fd, unix.LOCK_EX|unix.LOCK_NB); err != nil {
+		return result, e.New(e.CategoryInternal, "NOTIFY_LOCKED", "The outbox could not be locked for exclusive delivery.")
 	}
 	files, err := listOutboxFiles(absDir)
 	if err != nil {
@@ -242,11 +270,12 @@ func DrainOutbox(ctx context.Context, dir, lockPath string, maxEvents int, deliv
 	}
 	result.Remaining = len(files)
 	limit := min(len(files), maxEvents)
-	for i := 0; i < limit; i++ {
+	batch := make([]NotificationEvent, 0, limit)
+	for _, name := range files[:limit] {
 		if ctx.Err() != nil {
 			return result, e.New(e.CategoryInternal, "NOTIFY_CANCELLED", "Notification drain was interrupted before finishing.")
 		}
-		entryPath := filepath.Join(absDir, files[i])
+		entryPath := filepath.Join(absDir, name)
 		raw, err := securefs.ReadPrivateFile(entryPath, maxEventBytes, false, true)
 		if err != nil {
 			return result, err
@@ -255,20 +284,41 @@ func DrainOutbox(ctx context.Context, dir, lockPath string, maxEvents int, deliv
 		if err := safejson.Decode(raw, &ev, true); err != nil || !ev.Validate() {
 			return result, e.New(e.CategoryParse, "OUTBOX_EVENT_INVALID", "Queued alert event file is invalid.")
 		}
-		if err := deliver(ctx, ev, raw); err != nil {
+		if target.Batch != nil {
+			batch = append(batch, ev)
+			continue
+		}
+		if err := target.Event(ctx, ev, raw); err != nil {
 			return result, err
 		}
-		if err := os.Remove(entryPath); err != nil {
-			return result, e.New(e.CategoryInternal, "OUTBOX_REMOVE", "Delivered event could not be removed from outbox.")
+		if err := result.ack(absDir, name, ev); err != nil {
+			return result, err
 		}
-		if err := syncDir(absDir); err != nil {
-			return result, e.New(e.CategoryInternal, "OUTBOX_REMOVE", "Could not sync alert outbox after delivery.")
+	}
+	if target.Batch != nil {
+		if err := target.Batch(DrainResult{Delivered: len(batch), Remaining: len(files) - len(batch), Events: batch}); err != nil {
+			return result, err
 		}
-		result.Delivered++
-		result.Remaining--
-		result.Events = append(result.Events, ev)
+		for i, ev := range batch {
+			if err := result.ack(absDir, files[i], ev); err != nil {
+				return result, err
+			}
+		}
 	}
 	return result, nil
+}
+
+func (r *DrainResult) ack(dir, name string, ev NotificationEvent) error {
+	if err := os.Remove(filepath.Join(dir, name)); err != nil {
+		return e.New(e.CategoryInternal, "OUTBOX_REMOVE", "Delivered event could not be removed from outbox.")
+	}
+	if err := syncDir(dir); err != nil {
+		return e.New(e.CategoryInternal, "OUTBOX_REMOVE", "Could not sync alert outbox after delivery.")
+	}
+	r.Delivered++
+	r.Remaining--
+	r.Events = append(r.Events, ev)
+	return nil
 }
 
 // ExecDeliverer returns a deliver function that pipes each sanitized JSON event

@@ -1,6 +1,7 @@
 [Unit]
 Description=Deliver queued WeCom listener %i edge notifications
 After=basic.target
+StartLimitIntervalSec=0
 OnFailure=wecom-channel-alert@%n.service
 
 [Service]
@@ -10,13 +11,15 @@ Group=wecom-channel-agents
 # Default handler records each edge transition to the local journal/syslog.
 # Replace ExecStart (and add EnvironmentFile / AF_INET / AF_INET6 if needed) in
 # an operator-owned drop-in to attach a remote notification transport.
-ExecStart=/usr/local/bin/wecom-channel-cli relay notify --outbox /var/lib/wecom-health-relay-%i/outbox --lock /run/wecom-notify-relay-%i/notify.lock --exec /usr/bin/logger -- --priority daemon.err --tag wecom-channel-alert
+ExecStart=/usr/local/bin/wecom-channel-cli relay notify --max-events 100 --outbox /var/lib/wecom-health-relay-%i/outbox --lock /run/wecom-notify-relay-%i/notify.lock --exec /usr/bin/logger -- --priority daemon.err --tag wecom-channel-alert
 RuntimeDirectory=wecom-notify-relay-%i
 RuntimeDirectoryMode=0700
-TimeoutStartSec=60
+# Allow all 100 handlers their individual 30s deadline plus filesystem overhead.
+TimeoutStartSec=55min
 TimeoutStopSec=5
 KillMode=control-group
-Restart=no
+Restart=on-failure
+RestartSec=30s
 UMask=0077
 NoNewPrivileges=true
 CapabilityBoundingSet=

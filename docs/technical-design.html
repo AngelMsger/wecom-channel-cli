@@ -544,9 +544,13 @@ delivery/queue/startup failures) stay immediate and independent. Backoff
 (<code>alert</code>, single freshness-to-hard <code>escalated</code>, and cause-verified <code>recovered</code>)
 are tracked in a separate private <code>probe-state.json</code> and enqueued as immutable
 sequence-numbered files in a bounded FIFO outbox drained by <code>relay notify</code> via
-<code>wecom-channel-notify-relay@.path</code> and <code>.service</code>. Removing delivered records
-only after exit <code>0</code> preserves alert and recovery ordering even when the
-notification service is slow or temporarily stopped.</p>
+<code>wecom-channel-notify-relay@.path</code> and <code>.service</code>. The probe commits the incident and pending event
+together, stages the event in a hidden file, records that the stage is durable,
+and renames it into view. After a restart it can finish that rename without
+recreating an event the notifier already consumed. A JSON drain acknowledges
+its batch after the complete stdout write. NDJSON and executable handlers
+acknowledge per event. Handlers can deduplicate event IDs across a crash
+between their own successful delivery and local acknowledgment.</p>
 <p>These deployment units are specific to the channel broker/relay. The sibling
 CLIs are direct service clients, so their transport/retry contracts and the kit
 remain unchanged. Go tests cover assessment, backoff non-masking, escalation,

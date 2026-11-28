@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -380,7 +382,8 @@ func TestRelayMonitorSystemdUnitContracts(t *testing.T) {
 	notify := readUnit("wecom-channel-notify-relay@.service")
 	for _, want := range []string{
 		"OnFailure=wecom-channel-alert@%n.service",
-		"ExecStart=/usr/local/bin/wecom-channel-cli relay notify --outbox /var/lib/wecom-health-relay-%i/outbox --lock /run/wecom-notify-relay-%i/notify.lock --exec /usr/bin/logger -- --priority daemon.err --tag wecom-channel-alert",
+		"ExecStart=/usr/local/bin/wecom-channel-cli relay notify --max-events 100 --outbox /var/lib/wecom-health-relay-%i/outbox --lock /run/wecom-notify-relay-%i/notify.lock --exec /usr/bin/logger -- --priority daemon.err --tag wecom-channel-alert",
+		"TimeoutStartSec=55min", "Restart=on-failure", "RestartSec=30s", "StartLimitIntervalSec=0",
 		"RuntimeDirectory=wecom-notify-relay-%i",
 		"ReadWritePaths=-/var/lib/wecom-health-relay-%i/outbox",
 		"InaccessiblePaths=-/var/lib/wecom-relay-%i",
@@ -410,14 +413,22 @@ func TestCLIProcessRelayNotify(t *testing.T) {
 		t.Fatal(err)
 	}
 	now := time.Now().Unix()
-	if _, err := monitor.EnqueueOutbox(outboxDir, monitor.NotificationEvent{
+	enqueueFixture := func(ev monitor.NotificationEvent) error {
+		ps, _, _, err := monitor.OpenProbeState(filepath.Join(root, "probe.json"))
+		if err != nil {
+			return err
+		}
+		defer ps.Close()
+		return ps.Commit(monitor.ProbeState{Version: 1, Instance: ev.Instance, NextSeq: ev.Sequence + 1}, outboxDir, &ev)
+	}
+	if err := enqueueFixture(monitor.NotificationEvent{
 		Version: 1, Sequence: 1, ID: "eng-1", Instance: "engineering",
 		Unit: "wecom-channel-relay@engineering.service", Transition: monitor.TransitionAlert,
 		FailureClass: monitor.ClassFreshness, Reason: "scan_stale", OpenedAt: now, OccurredAt: now,
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := monitor.EnqueueOutbox(outboxDir, monitor.NotificationEvent{
+	if err := enqueueFixture(monitor.NotificationEvent{
 		Version: 1, Sequence: 2, ID: "eng-2", Instance: "engineering",
 		Unit: "wecom-channel-relay@engineering.service", Transition: monitor.TransitionRecovered,
 		FailureClass: monitor.ClassNone, Reason: "healthy", PreviousReason: "scan_stale",
@@ -441,5 +452,35 @@ func TestCLIProcessRelayNotify(t *testing.T) {
 	lines := strings.Split(strings.TrimSpace(string(raw)), "\n")
 	if len(lines) != 2 || !strings.Contains(lines[0], `"transition":"alert"`) || !strings.Contains(lines[1], `"transition":"recovered"`) {
 		t.Fatalf("unexpected delivered lines:\n%s", string(raw))
+	}
+}
+
+func TestDefaultNotifyRetainsBatchOnOutputFailure(t *testing.T) {
+	root := makePrivateTempDir(t)
+	box := filepath.Join(root, "outbox")
+	ps, _, _, err := monitor.OpenProbeState(filepath.Join(root, "state"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ps.Close()
+	for seq := uint64(1); seq <= 2; seq++ {
+		ev := monitor.NotificationEvent{Version: 1, Sequence: seq, ID: fmt.Sprint("eng-", seq), Instance: "eng", Unit: "relay.service", Transition: "alert", FailureClass: monitor.ClassHard, Reason: "relay_down", OccurredAt: time.Now().Unix()}
+		if err := ps.Commit(monitor.ProbeState{Version: 1, Instance: "eng", NextSeq: seq + 1}, box, &ev); err != nil {
+			t.Fatal(err)
+		}
+	}
+	reader, writer := io.Pipe()
+	reader.Close()
+	defer writer.Close()
+	cmd := NewRootCmd()
+	cmd.SetOut(writer)
+	cmd.SetArgs([]string{"relay", "notify", "--outbox", box})
+	if err := cmd.Execute(); err == nil {
+		t.Fatal("closed output accepted")
+	}
+	code, out, stderr := runRootWithMonitor(relayMonitorDeps{}, "relay", "notify", "--outbox", box)
+	var result monitor.DrainResult
+	if code != 0 || json.Unmarshal([]byte(out), &result) != nil || len(result.Events) != 2 || result.Events[0].Sequence != 1 || result.Events[1].Sequence != 2 || result.Remaining != 0 {
+		t.Fatalf("batch missing after retry: code=%d out=%s err=%s", code, out, stderr)
 	}
 }
