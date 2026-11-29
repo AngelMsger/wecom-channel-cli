@@ -333,7 +333,27 @@ digest. Human-authored replies require per-item approval. Reject draft text that
 discloses private information or exceeds the requested action even if its syntax
 is valid. Approval cannot retroactively protect information already sent by a
 privileged agent through another tool.</p>
-<p><code>--yes</code> is confirmation only after access to the operator socket; it is not an
+<p><code>proposal review</code> streamlines interactive terminal review without relaxing that
+boundary: it requires a real TTY (<code>TTY_REQUIRED</code> on pipes or headless agent runs),
+rejects managed worker environments when discovering <code>serve</code>'s <code>admin_socket</code>,
+escapes terminal control sequences and bidi overrides before printing untrusted
+content, defaults every item to skip, and provides no approve-all action. For
+non-interactive operator socket commands, <code>proposal approve/reject/resolve</code> accept
+a full 64-character ID or unique 8+ character hex prefix and default <code>--digest</code> to
+the proposal's exact digest when omitted; explicit <code>--digest</code> mismatches still fail
+with <code>DIGEST_MISMATCH</code>.</p>
+<p>In unified single-operator local deployments (<code>profile.yaml</code>), channels default to
+<code>read_only: true</code> (<code>write_mode: readonly</code>) and fall back to <code>write_mode: proposal</code>
+when <code>read_only: false</code>. Operators who initiate publications directly on their own
+workstation may explicitly opt a channel into <code>write_mode: direct</code> (for example via
+<code>serve --channel NAME --write-mode direct --save</code>) to use <code>post create</code>,
+<code>reply create</code>, and <code>reaction set</code> (<code>--yes</code>). Direct writes remain strictly
+unavailable in multi-user <code>broker serve</code> (<code>broker.json</code> rejects unknown direct-write
+fields), always fail with <code>POLICY_DENIED</code> on <code>agent.sock</code>, are rejected in managed
+worker sessions (<code>WECOM_CHANNEL_SOCKET</code> / <code>WECOM_CHANNEL_CONTEXT</code>), and still
+persist <code>sending -&gt; sent/uncertain</code> in the channel ledger before remote I/O so
+idempotency and crash reconciliation remain identical.</p>
+<p><code>--yes</code> is confirmation only after access to the operator authority; it is not an
 authentication token. There is no approve-all or auto-approve mode. Pending
 proposals expire after one hour by default (configurable down to 60 seconds).
 Policy changes invalidate existing proposals. Rejection is terminal.</p>

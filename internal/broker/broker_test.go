@@ -413,3 +413,75 @@ func TestCrashMarkerAndKnownSuccessPersistenceFailure(t *testing.T) {
 		}
 	})
 }
+
+func TestDirectWriteBoundaryAndLedgerSemantics(t *testing.T) {
+	b, api := fixture(t)
+	w := &apiclient.WriteRequest{Kind: "post", Channel: "channel-a", Content: "Release notes", Key: "direct-k1"}
+	req := Request{Operation: "write.direct", Write: w, Yes: true}
+
+	// Disabled by default even on the admin socket.
+	_, err := b.Handle(context.Background(), req, true)
+	assertCode(t, err, "DIRECT_WRITE_DISABLED")
+	if api.sends != 0 {
+		t.Fatal("disabled direct write sent remotely")
+	}
+
+	// Enable direct writes in memory (unified single-operator mode).
+	b.Config.DirectWrites = true
+
+	// Agent socket must NEVER execute write.direct even when DirectWrites is enabled.
+	_, err = b.Handle(context.Background(), req, false)
+	assertCode(t, err, "POLICY_DENIED")
+	if api.sends != 0 {
+		t.Fatal("agent socket executed direct write")
+	}
+
+	// Dry-run previews without touching ledger or calling API.
+	dryReq := Request{Operation: "write.direct", Write: w, DryRun: true}
+	dryOut, err := b.Handle(context.Background(), dryReq, true)
+	if err != nil || dryOut.Item == nil || len(b.Store.View().Proposals) != 0 || api.sends != 0 {
+		t.Fatalf("dry-run direct write failed or mutated state: err=%v proposals=%d sends=%d", err, len(b.Store.View().Proposals), api.sends)
+	}
+
+	// Missing --yes fails with CONFIRM_REQUIRED.
+	_, err = b.Handle(context.Background(), Request{Operation: "write.direct", Write: w, Yes: false}, true)
+	assertCode(t, err, "CONFIRM_REQUIRED")
+	if api.sends != 0 {
+		t.Fatal("unconfirmed direct write sent")
+	}
+
+	// Confirmed direct write on admin socket succeeds and persists sent record.
+	out, err := b.Handle(context.Background(), req, true)
+	if err != nil {
+		t.Fatalf("direct write failed: %v", err)
+	}
+	p := out.Item.Data.(state.Proposal)
+	if p.Status != "sent" || p.RemoteID != "remote-id" || api.sends != 1 {
+		t.Fatalf("unexpected direct write result: %+v sends=%d", p, api.sends)
+	}
+
+	// Replaying the same key+content is blocked as PROPOSAL_TERMINAL (no double-send).
+	_, err = b.Handle(context.Background(), req, true)
+	assertCode(t, err, "PROPOSAL_TERMINAL")
+	if api.sends != 1 {
+		t.Fatal("terminal direct write replayed")
+	}
+
+	// Reusing the same key with different content fails with KEY_REUSED.
+	changed := *w
+	changed.Content = "Different body"
+	_, err = b.Handle(context.Background(), Request{Operation: "write.direct", Write: &changed, Yes: true}, true)
+	assertCode(t, err, "KEY_REUSED")
+
+	// Uncertain transport error persists status=uncertain and blocks replay.
+	api.err = e.New(e.CategoryNetwork, "TIMEOUT", "timed out")
+	w2 := &apiclient.WriteRequest{Kind: "post", Channel: "channel-a", Content: "Second post", Key: "direct-k2"}
+	_, err = b.Handle(context.Background(), Request{Operation: "write.direct", Write: w2, Yes: true}, true)
+	assertCode(t, err, "WRITE_UNCERTAIN")
+	api.err = nil
+	_, err = b.Handle(context.Background(), Request{Operation: "write.direct", Write: w2, Yes: true}, true)
+	assertCode(t, err, "PROPOSAL_TERMINAL")
+	if api.sends != 2 {
+		t.Fatalf("expected 2 total send attempts (1 sent + 1 uncertain), got %d", api.sends)
+	}
+}

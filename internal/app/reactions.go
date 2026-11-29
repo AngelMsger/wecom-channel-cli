@@ -7,8 +7,8 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (s *appState) reactionCommands() *cobra.Command {
-	group := &cobra.Command{Use: "reaction", Short: "Inspect or propose native emoji reactions on posts and replies"}
+func (s *appState) reactionCommands(runtime profileRuntime) *cobra.Command {
+	group := &cobra.Command{Use: "reaction", Short: "Inspect, propose, or directly apply native emoji reactions on posts and replies"}
 	group.AddCommand(&cobra.Command{Use: "types", Short: "List the 115 documented native emoji types offline", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return output.EmitList(apiclient.EmojiTypes(), "", false, output.Options{Format: s.format, Writer: cmd.OutOrStdout(), NoticeWriter: cmd.ErrOrStderr()})
@@ -40,5 +40,6 @@ func (s *appState) reactionCommands() *cobra.Command {
 	f.StringVar(&w.Key, "key", "", "Stable idempotency key; use a new key for a separately reviewed action")
 	f.BoolVar(&dry, "dry-run", false, "Preview the exact native action without state changes or remote requests")
 	group.AddCommand(propose)
+	group.AddCommand(s.directReactionCommand(runtime))
 	return group
 }

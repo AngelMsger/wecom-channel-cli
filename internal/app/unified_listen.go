@@ -106,6 +106,7 @@ func buildChannelBrokerConfig(p config.Profile, ch config.ProfileChannel, ctxNam
 	if ch.ReadOnly != nil {
 		cfg.ReadOnly = *ch.ReadOnly
 	}
+	cfg.DirectWrites = !cfg.ReadOnly && ch.EffectiveWriteMode() == config.WriteModeDirect
 	cfg.WatchBackend = "poll"
 	cfg.Events = []string{"topic_event", "topic_reply_event"}
 	cfg.PollIntervalSeconds = p.Polling.IntervalSeconds

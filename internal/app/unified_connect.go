@@ -66,7 +66,7 @@ func (s *appState) profileDir(cmd *cobra.Command) (string, error) {
 // trusted operator session.
 func (s *appState) profileOperatorDir(cmd *cobra.Command) (string, error) {
 	if cmd.Flag("socket").Changed || cmd.Flag("use-context").Changed || os.Getenv("WECOM_CHANNEL_SOCKET") != "" || os.Getenv("WECOM_CHANNEL_CONTEXT") != "" {
-		return "", e.New(e.CategoryUsage, "PROFILE_CONNECTION_CONFLICT", "connect, listen, serve and auth logout require a trusted operator session without a managed socket or context.")
+		return "", e.New(e.CategoryUsage, "PROFILE_CONNECTION_CONFLICT", "Operator profile commands require a trusted operator session without --socket, --use-context, WECOM_CHANNEL_SOCKET, or WECOM_CHANNEL_CONTEXT.")
 	}
 	return s.clientDir()
 }
@@ -183,12 +183,13 @@ func discoverProfileChannels(ctx context.Context, api apiclient.Reader, old conf
 			seenIDs[topic.ID] = true
 			prev := existing[topic.ID]
 			p.Channels = append(p.Channels, config.ProfileChannel{
-				ID:       topic.ID,
-				Name:     topic.Name,
-				Context:  prev.Context,
-				Created:  topic.Created,
-				Selected: prev.Selected,
-				ReadOnly: prev.ReadOnly,
+				ID:        topic.ID,
+				Name:      topic.Name,
+				Context:   prev.Context,
+				Created:   topic.Created,
+				Selected:  prev.Selected,
+				ReadOnly:  prev.ReadOnly,
+				WriteMode: prev.WriteMode,
 			})
 		}
 		if !page.HasMore {

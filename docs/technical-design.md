@@ -357,14 +357,23 @@ The SHA-256 digest is also its ID. The digest detects changes; Unix permissions
 and listener authority authenticate approval. A reused key with differing
 content, target or policy is a conflict.
 
-The operator must read the entire proposal, provide its digest and confirm with
-`--yes`. The broker rechecks policy, expiry and event-target binding. It records
-`sending` durably before token/network I/O. Concurrency is serialized around
-approval, while an exclusive state lock prevents another process using the same
-ledger. A returned remote ID is retained on success; a later persistence failure
-reports it explicitly. A failed approval retains the replay barrier and returns
-`WRITE_UNCERTAIN`. Its `details.failure` and the proposal's optional `failure`
-record carry the same evidence:
+The operator must read the entire proposal and confirm with `--yes` on the private
+operator socket (either via interactive `proposal review` or non-interactive
+`proposal approve`, which accepts a full ID or unique 8+ hex prefix and verifies
+any explicitly supplied `--digest`). In single-operator `profile.yaml` setups where
+a channel explicitly sets `read_only: false` and `write_mode: direct`, operator-only
+`post create`, `reply create`, and `reaction set` route through `write.direct` (over
+`serve`'s `admin_socket` when running, or an in-process broker against the same
+channel ledger when standalone) using the exact same `BuildWrite`, `sending`
+pre-persistence, idempotency key checks, and `WRITE_UNCERTAIN` barrier; `agent.sock`
+and `broker.json` (`broker serve`) never permit `write.direct`. The broker rechecks
+policy, expiry and event-target binding. It records `sending` durably before
+token/network I/O. Concurrency is serialized around approval, while an exclusive
+state lock prevents another process using the same ledger. A returned remote ID is
+retained on success; a later persistence failure reports it explicitly. A failed
+approval or direct write retains the replay barrier and returns `WRITE_UNCERTAIN`.
+Its `details.failure` and the proposal's optional `failure` record carry the same
+evidence:
 
 | Phase | What is known about the business request |
 | --- | --- |

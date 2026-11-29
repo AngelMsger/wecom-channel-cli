@@ -11,13 +11,13 @@ flag, alias or the fact that a command appears in help.</p>
   status
   channel   list
   member    list
-  post      list | get | propose
-  reply     list | get | propose
-  reaction  types | list | propose
+  post      list | get | propose | create
+  reply     list | get | propose | create
+  reaction  types | list | propose | set
   search    start | get
   event     list | get | context | watch
   relay     run | status | check | notify | claim | consume | resolve
-  proposal  list | get | approve | reject | resolve
+  proposal  list | get | review | approve | reject | resolve
   policy    example | validate
   broker    serve
   config    path | get-contexts | set-context | use-context | delete-context
@@ -49,12 +49,12 @@ flag, alias or the fact that a command appears in help.</p>
 </tr>
 <tr>
 <td><code>serve</code></td>
-<td>Run the unified single-process daemon: concurrent polling, local agent/admin Unix sockets, synced <code>config.yaml</code> contexts, live <code>status.json</code>, and optional in-process webhook delivery (<code>--retry-failed</code> for explicit recovery)</td>
-<td>Trusted operator session; holds credentials in-process while exposing agent sockets to workers</td>
+<td>Run the unified single-process daemon: concurrent polling, local agent/admin Unix sockets, synced <code>config.yaml</code> contexts, live <code>status.json</code>, optional `--write-mode readonly</td>
+<td>proposal</td>
 </tr>
 <tr>
 <td><code>status</code></td>
-<td>Probe <code>serve.lock</code> for real process liveness and report per-channel polling and webhook health (<code>--check</code> exits non-zero if stopped, blocked, failed, or stale)</td>
+<td>Probe <code>serve.lock</code> for real process liveness and report per-channel polling, <code>write_mode</code>, and webhook health (<code>--check</code> exits non-zero if stopped, blocked, failed, or stale)</td>
 <td>Local read-only inspection; loads no credentials</td>
 </tr>
 <tr>
@@ -88,13 +88,23 @@ flag, alias or the fact that a command appears in help.</p>
 <td>Agent socket can propose; action-specific fields stay with the resource</td>
 </tr>
 <tr>
+<td><code>post/reply create</code>, <code>reaction set</code></td>
+<td>Directly publish a post, reply, or native reaction into the channel ledger (<code>sending -&gt; sent/uncertain</code>) when <code>profile.yaml</code> enables <code>write_mode: direct</code></td>
+<td>Trusted local operator session only (rejects <code>WECOM_CHANNEL_SOCKET</code>/<code>WECOM_CHANNEL_CONTEXT</code> and never works on <code>agent.sock</code> or <code>broker serve</code>)</td>
+</tr>
+<tr>
 <td><code>proposal get</code></td>
 <td>Inspect the intent and current execution/reconciliation state</td>
 <td>Agent or operator socket within allowed scope</td>
 </tr>
 <tr>
+<td><code>proposal review</code></td>
+<td>Interactively review pending proposals one by one in a terminal (auto-discovering <code>serve</code> <code>admin_socket</code> or using explicit <code>--socket</code>)</td>
+<td>Trusted interactive operator terminal; requires TTY, defaults to skip, no approve-all</td>
+</tr>
+<tr>
 <td><code>proposal list/approve/reject/resolve</code></td>
-<td>Enumerate retained proposals, execute an approved pending intent, reject, or record a verified uncertain outcome</td>
+<td>Enumerate retained proposals, execute an approved pending intent (accepting full ID or unique 8+ hex prefix; <code>--digest</code> optional when omitted), reject, or record a verified uncertain outcome</td>
 <td>Private operator socket; resolve never resends</td>
 </tr>
 <tr>

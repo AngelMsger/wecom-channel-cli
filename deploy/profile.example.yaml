@@ -57,3 +57,7 @@ channels:
     context: engineering
     selected: true
     read_only: true
+    # Optional when read_only is false:
+    #   proposal (default): agents propose via agent_socket; approve via `proposal review`
+    #   direct: opt-in trusted local operator direct writes (`post/reply create`, `reaction set`)
+    # write_mode: proposal

@@ -23,8 +23,8 @@ Available Commands:
   member      Inspect member data through broker policy
   policy      Generate or validate the broker's operator-owned authorization policy offline
   post        Inspect post data through broker policy
-  proposal    Inspect immutable proposals; operator-only actions approve, reject or reconcile them
-  reaction    Inspect or propose native emoji reactions on posts and replies
+  proposal    Inspect immutable proposals; operator-only actions review, approve, reject or reconcile them
+  reaction    Inspect, propose, or directly apply native emoji reactions on posts and replies
   relay       Deliver changes and track local delivery and processing state
   reply       Inspect reply data through broker policy
   search      Inspect search data through broker policy
@@ -675,6 +675,7 @@ Usage:
   wecom-channel-cli post [command]
 
 Available Commands:
+  create      Operator-only: publish a post directly when profile.yaml enables write_mode=direct
   get         Read one post by its exact ID
   list        Read one bounded page of post data
   propose     Create an immutable proposal for operator review; does not send to WeCom
@@ -688,6 +689,37 @@ Global Flags:
       --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
 
 Use "wecom-channel-cli post [command] --help" for more information about a command.
+```
+
+## wecom-channel-cli post create
+
+Operator-only: publish a post directly when profile.yaml enables write_mode=direct
+
+```text
+Usage:
+  wecom-channel-cli post create [flags]
+
+Examples:
+  wecom-channel-cli post create --channel Engineering --key doc-2026-11-11 --stdin --yes < notes.md
+  wecom-channel-cli post create --channel Engineering --text "Status update" --dry-run
+
+Flags:
+      --channel string    Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
+      --data-dir string   Optional private data directory override
+      --dry-run           Preview the exact request plan without writing state or sending
+      --key string        Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)
+      --stdin             Read exact content from stdin
+      --strict-fs         Enforce full ancestor directory checks up to /
+      --text string       Exact text to publish; use --stdin to avoid shell quoting and argv exposure
+      --yes               Confirm direct publication to WeCom
+
+Global Flags:
+      --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
+      --config-dir string    Client context directory (or WECOM_CHANNEL_CONFIG)
+      --format string        Output format: json or ndjson; trust metadata is always retained (default "json")
+      --socket string        Unix socket path (or WECOM_CHANNEL_SOCKET)
+      --timeout duration     Bound the entire local request (default 1m5s)
+      --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
 ```
 
 ## wecom-channel-cli post get
@@ -762,7 +794,7 @@ Global Flags:
 
 ## wecom-channel-cli proposal
 
-Inspect immutable proposals; operator-only actions approve, reject or reconcile them
+Inspect immutable proposals; operator-only actions review, approve, reject or reconcile them
 
 ```text
 Usage:
@@ -775,6 +807,7 @@ Available Commands:
   list        Operator-only: list retained proposals in all states
   reject      Operator-only: reject one pending proposal without sending
   resolve     Operator-only: record a verified uncertain outcome; never resend
+  review      Operator-only interactive review of pending proposals (approve, reject, or skip one by one)
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
@@ -793,12 +826,12 @@ Operator-only: approve and execute one exact pending proposal
 
 ```text
 Usage:
-  wecom-channel-cli proposal approve [flags]
+  wecom-channel-cli proposal approve [ID] [flags]
 
 Flags:
-      --digest string   Exact digest from the reviewed immutable proposal
+      --digest string   Optional exact digest from the reviewed proposal (defaults to --id when omitted)
       --dry-run         Preview without a state change or remote write
-      --id string       Exact proposal ID
+      --id string       Exact proposal ID or unique 8+ character hex prefix
       --yes             Confirm this exact operator action; never inferred from channel content
 
 Global Flags:
@@ -857,12 +890,12 @@ Operator-only: reject one pending proposal without sending
 
 ```text
 Usage:
-  wecom-channel-cli proposal reject [flags]
+  wecom-channel-cli proposal reject [ID] [flags]
 
 Flags:
-      --digest string   Exact digest from the reviewed immutable proposal
+      --digest string   Optional exact digest from the reviewed proposal (defaults to --id when omitted)
       --dry-run         Preview without a state change or remote write
-      --id string       Exact proposal ID
+      --id string       Exact proposal ID or unique 8+ character hex prefix
       --yes             Confirm this exact operator action; never inferred from channel content
 
 Global Flags:
@@ -880,12 +913,12 @@ Operator-only: record a verified uncertain outcome; never resend
 
 ```text
 Usage:
-  wecom-channel-cli proposal resolve [flags]
+  wecom-channel-cli proposal resolve [ID] [flags]
 
 Flags:
-      --digest string      Exact digest from the reviewed immutable proposal
+      --digest string      Optional exact digest from the reviewed proposal (defaults to --id when omitted)
       --dry-run            Preview without a state change or remote write
-      --id string          Exact proposal ID
+      --id string          Exact proposal ID or unique 8+ character hex prefix
       --outcome string     Independently verified outcome: sent or not_sent (never retries)
       --remote-id string   Verified post/reply ID for sent outcomes; omit for native reactions
       --yes                Confirm this exact operator action; never inferred from channel content
@@ -899,9 +932,36 @@ Global Flags:
       --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
 ```
 
+## wecom-channel-cli proposal review
+
+Operator-only interactive review of pending proposals (approve, reject, or skip one by one)
+
+```text
+Usage:
+  wecom-channel-cli proposal review [flags]
+
+Examples:
+  wecom-channel-cli proposal review
+  wecom-channel-cli proposal review --channel Engineering
+  wecom-channel-cli --socket /run/wecom-channel-admin/admin.sock proposal review
+
+Flags:
+      --channel string    Optional channel name, context, or topic_id to review (profile/serve mode only)
+      --data-dir string   Optional private data directory override (profile/serve mode only)
+      --strict-fs         Enforce full ancestor directory checks up to /
+
+Global Flags:
+      --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
+      --config-dir string    Client context directory (or WECOM_CHANNEL_CONFIG)
+      --format string        Output format: json or ndjson; trust metadata is always retained (default "json")
+      --socket string        Unix socket path (or WECOM_CHANNEL_SOCKET)
+      --timeout duration     Bound the entire local request (default 1m5s)
+      --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
+```
+
 ## wecom-channel-cli reaction
 
-Inspect or propose native emoji reactions on posts and replies
+Inspect, propose, or directly apply native emoji reactions on posts and replies
 
 ```text
 Usage:
@@ -911,6 +971,7 @@ Usage:
 Available Commands:
   list        Read native reactions and the bot's membership on one target
   propose     Propose adding or removing a native emoji; never sends immediately
+  set         Operator-only: directly add or remove a native reaction when profile.yaml enables write_mode=direct
   types       List the 115 documented native emoji types offline
 
 Global Flags:
@@ -968,6 +1029,40 @@ Flags:
       --key string       Stable idempotency key; use a new key for a separately reviewed action
       --post string      Exact post ID to react to or containing the target reply
       --reply string     Optional exact reply ID; omit to react to the post
+
+Global Flags:
+      --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
+      --config-dir string    Client context directory (or WECOM_CHANNEL_CONFIG)
+      --format string        Output format: json or ndjson; trust metadata is always retained (default "json")
+      --socket string        Unix socket path (or WECOM_CHANNEL_SOCKET)
+      --timeout duration     Bound the entire local request (default 1m5s)
+      --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
+```
+
+## wecom-channel-cli reaction set
+
+Operator-only: directly add or remove a native reaction when profile.yaml enables write_mode=direct
+
+```text
+Usage:
+  wecom-channel-cli reaction set [flags]
+
+Examples:
+  wecom-channel-cli reaction set --channel Engineering --post POST_ID --emoji-type 1 --action add --yes
+  wecom-channel-cli reaction set --channel Engineering --post POST_ID --emoji-type 1 --action remove --dry-run
+
+Flags:
+      --action string     Required: add or remove this bot's native reaction
+      --channel string    Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
+      --data-dir string   Optional private data directory override
+      --dry-run           Preview the exact native action without writing state or sending
+      --emoji-type int    Native enum value from reaction types (not a Unicode emoji)
+      --event string      Optional matching authenticated mention event ID
+      --key string        Optional caller-chosen idempotency key (auto-generated if omitted)
+      --post string       Exact post ID to react to or containing the target reply
+      --reply string      Optional exact reply ID; omit to react to the post
+      --strict-fs         Enforce full ancestor directory checks up to /
+      --yes               Confirm direct native reaction write to WeCom
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
@@ -1229,6 +1324,7 @@ Usage:
   wecom-channel-cli reply [command]
 
 Available Commands:
+  create      Operator-only: publish a reply directly when profile.yaml enables write_mode=direct
   get         Read one reply by its exact ID
   list        Read one bounded page of reply data
   propose     Create an immutable proposal for operator review; does not send to WeCom
@@ -1242,6 +1338,40 @@ Global Flags:
       --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
 
 Use "wecom-channel-cli reply [command] --help" for more information about a command.
+```
+
+## wecom-channel-cli reply create
+
+Operator-only: publish a reply directly when profile.yaml enables write_mode=direct
+
+```text
+Usage:
+  wecom-channel-cli reply create [flags]
+
+Examples:
+  wecom-channel-cli reply create --channel Engineering --post POST_ID --key reply-1 --stdin --yes < reply.md
+  wecom-channel-cli reply create --channel Engineering --post POST_ID --text "Looks good" --dry-run
+
+Flags:
+      --channel string        Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
+      --data-dir string       Optional private data directory override
+      --dry-run               Preview the exact request plan without writing state or sending
+      --event string          Optional authenticated mention event ID
+      --key string            Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)
+      --parent-reply string   Optional exact parent reply ID
+      --post string           Exact post ID
+      --stdin                 Read exact content from stdin
+      --strict-fs             Enforce full ancestor directory checks up to /
+      --text string           Exact text to publish; use --stdin to avoid shell quoting and argv exposure
+      --yes                   Confirm direct publication to WeCom
+
+Global Flags:
+      --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
+      --config-dir string    Client context directory (or WECOM_CHANNEL_CONFIG)
+      --format string        Output format: json or ndjson; trust metadata is always retained (default "json")
+      --socket string        Unix socket path (or WECOM_CHANNEL_SOCKET)
+      --timeout duration     Bound the entire local request (default 1m5s)
+      --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
 ```
 
 ## wecom-channel-cli reply get
@@ -1402,6 +1532,7 @@ Usage:
 
 Examples:
   wecom-channel-cli serve
+  wecom-channel-cli serve --channel Engineering --write-mode direct --save
   wecom-channel-cli serve --channel Engineering --webhook-url https://... --webhook-token-env GROK_ROUTINE_SENDER_KEY --save
   wecom-channel-cli serve --retry-failed
   wecom-channel-cli status
@@ -1422,6 +1553,7 @@ Flags:
       --strict-fs                  Enforce full ancestor directory checks up to /
       --webhook-token-env string   Environment variable name holding the webhook Bearer token (e.g. GROK_ROUTINE_SENDER_KEY)
       --webhook-url string         Optional webhook URL (HTTPS or loopback HTTP) for unattended delivery
+      --write-mode string          Write mode for selected channels: readonly (default), proposal, or direct (operator-only direct publish)
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval

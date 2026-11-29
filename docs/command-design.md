@@ -15,13 +15,13 @@ wecom-channel-cli
   status
   channel   list
   member    list
-  post      list | get | propose
-  reply     list | get | propose
-  reaction  types | list | propose
+  post      list | get | propose | create
+  reply     list | get | propose | create
+  reaction  types | list | propose | set
   search    start | get
   event     list | get | context | watch
   relay     run | status | check | notify | claim | consume | resolve
-  proposal  list | get | approve | reject | resolve
+  proposal  list | get | review | approve | reject | resolve
   policy    example | validate
   broker    serve
   config    path | get-contexts | set-context | use-context | delete-context
@@ -38,16 +38,18 @@ This inventory omits Cobra's built-in help/completion. The
 | --- | --- | --- |
 | `connect` | Verify bot credentials, save Secret to the user credential store, discover all joined channels, and write `profile.yaml` | Trusted operator session; never run inside an untrusted channel worker |
 | `listen` | Stream selected channels as untrusted NDJSON using concurrent in-process polling with unlimited steady-state recovery | Trusted operator session owning `profile.yaml` and private data dir |
-| `serve` | Run the unified single-process daemon: concurrent polling, local agent/admin Unix sockets, synced `config.yaml` contexts, live `status.json`, and optional in-process webhook delivery (`--retry-failed` for explicit recovery) | Trusted operator session; holds credentials in-process while exposing agent sockets to workers |
-| `status` | Probe `serve.lock` for real process liveness and report per-channel polling and webhook health (`--check` exits non-zero if stopped, blocked, failed, or stale) | Local read-only inspection; loads no credentials |
+| `serve` | Run the unified single-process daemon: concurrent polling, local agent/admin Unix sockets, synced `config.yaml` contexts, live `status.json`, optional `--write-mode readonly|proposal|direct`, and optional in-process webhook delivery (`--retry-failed` for explicit recovery) | Trusted operator session; holds credentials in-process while exposing agent sockets to workers |
+| `status` | Probe `serve.lock` for real process liveness and report per-channel polling, `write_mode`, and webhook health (`--check` exits non-zero if stopped, blocked, failed, or stale) | Local read-only inspection; loads no credentials |
 | `channel list`, `member list` | Discover channels/members in one bounded page | Broker policy; explicit `channel list --bot-id` is credential-based operator bootstrap |
 | `post/reply list` | Retrieve a bounded page of current content | Broker read scope |
 | `post/reply get` | Retrieve current content for an exact known ID | Broker read scope |
 | `reaction types` | Discover the offline native emoji enum | No network or credentials |
 | `reaction list` | Inspect current reaction membership on one target | General or exact-mention read scope |
 | `post/reply/reaction propose` | Build and persist one immutable intent; no remote action | Agent socket can propose; action-specific fields stay with the resource |
+| `post/reply create`, `reaction set` | Directly publish a post, reply, or native reaction into the channel ledger (`sending -> sent/uncertain`) when `profile.yaml` enables `write_mode: direct` | Trusted local operator session only (rejects `WECOM_CHANNEL_SOCKET`/`WECOM_CHANNEL_CONTEXT` and never works on `agent.sock` or `broker serve`) |
 | `proposal get` | Inspect the intent and current execution/reconciliation state | Agent or operator socket within allowed scope |
-| `proposal list/approve/reject/resolve` | Enumerate retained proposals, execute an approved pending intent, reject, or record a verified uncertain outcome | Private operator socket; resolve never resends |
+| `proposal review` | Interactively review pending proposals one by one in a terminal (auto-discovering `serve` `admin_socket` or using explicit `--socket`) | Trusted interactive operator terminal; requires TTY, defaults to skip, no approve-all |
+| `proposal list/approve/reject/resolve` | Enumerate retained proposals, execute an approved pending intent (accepting full ID or unique 8+ hex prefix; `--digest` optional when omitted), reject, or record a verified uncertain outcome | Private operator socket; resolve never resends |
 | `search start` | Initiate a server-side search and return its job identity | Observation through broker; not a host/agent job |
 | `search get --job` | Read one bounded page of that search's results | Same broker context as the search |
 | `event list/get` | Read retained observation/mention metadata once | Broker ledger; these commands do not listen |

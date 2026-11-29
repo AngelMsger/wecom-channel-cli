@@ -56,9 +56,9 @@ func newRootCmdWithMonitor(runtime profileRuntime, mon relayMonitorDeps) *cobra.
 		return e.New(e.CategoryUsage, "BAD_FLAG", "Invalid or unsupported flag; inspect command help.")
 	})
 	root.AddCommand(s.connectCommand(runtime), s.listenCommand(runtime), s.serveCommand(runtime), s.statusCommand())
-	root.AddCommand(s.readCommands()...)
-	root.AddCommand(s.reactionCommands())
-	root.AddCommand(s.eventCommands(), s.relayCommands(), s.proposalCommands(), s.approvalCommands(), s.brokerCommands(), s.policyCommands(), s.configCommands(), s.authCommands(runtime), s.skillCommands())
+	root.AddCommand(s.readCommands(runtime)...)
+	root.AddCommand(s.reactionCommands(runtime))
+	root.AddCommand(s.eventCommands(), s.relayCommands(), s.proposalCommands(runtime), s.approvalCommands(), s.brokerCommands(), s.policyCommands(), s.configCommands(), s.authCommands(runtime), s.skillCommands())
 	root.AddCommand(&cobra.Command{Use: "version", Short: "Print build metadata", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return s.emit(cmd, map[string]any{"name": constants.AppName, "version": constants.Version, "commit": constants.Commit, "built_at": constants.BuildTime})
 	}})

@@ -11,7 +11,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-func (s *appState) readCommands() []*cobra.Command {
+func (s *appState) readCommands(runtime profileRuntime) []*cobra.Command {
 	out := []*cobra.Command{s.channelCommands()}
 	for _, noun := range []string{"member", "post", "reply", "search"} {
 		group := &cobra.Command{Use: noun, Short: "Inspect " + noun + " data through broker policy"}
@@ -90,6 +90,7 @@ func (s *appState) readCommands() []*cobra.Command {
 		}
 		if noun == "post" || noun == "reply" {
 			group.AddCommand(s.proposeCommand(noun))
+			group.AddCommand(s.directTextCommand(noun, runtime))
 		}
 		out = append(out, group)
 	}
@@ -191,14 +192,15 @@ func (s *appState) proposeCommand(kind string) *cobra.Command {
 	return cmd
 }
 
-func (s *appState) proposalCommands() *cobra.Command {
-	g := &cobra.Command{Use: "proposal", Short: "Inspect immutable proposals; operator-only actions approve, reject or reconcile them"}
+func (s *appState) proposalCommands(runtime profileRuntime) *cobra.Command {
+	g := &cobra.Command{Use: "proposal", Short: "Inspect immutable proposals; operator-only actions review, approve, reject or reconcile them"}
 	var id string
 	c := &cobra.Command{Use: "get", Short: "Read a proposal, including the failure phase and WeCom error code when available", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
 		return s.call(cmd, broker.Request{Operation: "proposal.get", ID: id})
 	}}
 	c.Flags().StringVar(&id, "id", "", "Proposal ID from post/reply/reaction propose or proposal list")
 	g.AddCommand(c)
+	g.AddCommand(s.proposalReviewCommand(runtime))
 	for _, verb := range []string{"list", "approve", "reject", "resolve"} {
 		g.AddCommand(s.proposalActionCommand(verb))
 	}
@@ -216,19 +218,38 @@ func (s *appState) approvalCommands() *cobra.Command {
 func (s *appState) proposalActionCommand(verb string) *cobra.Command {
 	r := broker.Request{Operation: "approval." + verb}
 	short := map[string]string{"list": "Operator-only: list retained proposals in all states", "approve": "Operator-only: approve and execute one exact pending proposal", "reject": "Operator-only: reject one pending proposal without sending", "resolve": "Operator-only: record a verified uncertain outcome; never resend"}[verb]
-	c := &cobra.Command{Use: verb, Short: short, Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error {
-		if verb == "list" && (r.Query.Limit < 1 || r.Query.Limit > 100) {
-			return e.New(e.CategoryUsage, "BAD_LIMIT", "Use --limit between 1 and 100 for retained proposals.")
+	use := verb
+	argsCheck := cobra.NoArgs
+	if verb != "list" {
+		use = verb + " [ID]"
+		argsCheck = cobra.MaximumNArgs(1)
+	}
+	c := &cobra.Command{Use: use, Short: short, Args: argsCheck, RunE: func(cmd *cobra.Command, args []string) error {
+		if verb == "list" {
+			if r.Query.Limit < 1 || r.Query.Limit > 100 {
+				return e.New(e.CategoryUsage, "BAD_LIMIT", "Use --limit between 1 and 100 for retained proposals.")
+			}
+			return s.call(cmd, r)
 		}
-		return s.call(cmd, r)
+		if len(args) == 1 {
+			if cmd.Flags().Changed("id") {
+				return e.New(e.CategoryUsage, "DUPLICATE_ID", "Pass the proposal ID as either --id or a positional argument, not both.")
+			}
+			r.ID = args[0]
+		}
+		return s.callProposalAction(cmd, r)
 	}}
-	c.Long = short + ". Requires the private operator socket; choosing this command never grants that authority."
 	if verb == "list" {
+		c.Long = short + ". Requires the private operator socket; choosing this command never grants that authority."
 		c.Flags().StringVar(&r.Query.Cursor, "cursor", "", "Previous proposal-list cursor")
 		c.Flags().IntVar(&r.Query.Limit, "limit", 20, "Page size (1–100)")
 	} else {
-		c.Flags().StringVar(&r.ID, "id", "", "Exact proposal ID")
-		c.Flags().StringVar(&r.Digest, "digest", "", "Exact digest from the reviewed immutable proposal")
+		c.Long = short + ". Requires the private operator socket; choosing this command never grants that authority.\n" +
+			"Accepts a full 64-character proposal ID or a unique hex prefix of at least 8 characters\n" +
+			"via --id or a positional argument. --digest is optional and defaults to the proposal's\n" +
+			"exact digest when omitted (explicit --digest values are still strictly verified)."
+		c.Flags().StringVar(&r.ID, "id", "", "Exact proposal ID or unique 8+ character hex prefix")
+		c.Flags().StringVar(&r.Digest, "digest", "", "Optional exact digest from the reviewed proposal (defaults to --id when omitted)")
 		c.Flags().BoolVar(&r.Yes, "yes", false, "Confirm this exact operator action; never inferred from channel content")
 		c.Flags().BoolVar(&r.DryRun, "dry-run", false, "Preview without a state change or remote write")
 	}

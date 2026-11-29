@@ -334,14 +334,23 @@ poll fingerprints so it does not masquerade as a post/reply change feed.
 The SHA-256 digest is also its ID. The digest detects changes; Unix permissions
 and listener authority authenticate approval. A reused key with differing
 content, target or policy is a conflict.</p>
-<p>The operator must read the entire proposal, provide its digest and confirm with
-<code>--yes</code>. The broker rechecks policy, expiry and event-target binding. It records
-<code>sending</code> durably before token/network I/O. Concurrency is serialized around
-approval, while an exclusive state lock prevents another process using the same
-ledger. A returned remote ID is retained on success; a later persistence failure
-reports it explicitly. A failed approval retains the replay barrier and returns
-<code>WRITE_UNCERTAIN</code>. Its <code>details.failure</code> and the proposal's optional <code>failure</code>
-record carry the same evidence:</p>
+<p>The operator must read the entire proposal and confirm with <code>--yes</code> on the private
+operator socket (either via interactive <code>proposal review</code> or non-interactive
+<code>proposal approve</code>, which accepts a full ID or unique 8+ hex prefix and verifies
+any explicitly supplied <code>--digest</code>). In single-operator <code>profile.yaml</code> setups where
+a channel explicitly sets <code>read_only: false</code> and <code>write_mode: direct</code>, operator-only
+<code>post create</code>, <code>reply create</code>, and <code>reaction set</code> route through <code>write.direct</code> (over
+<code>serve</code>'s <code>admin_socket</code> when running, or an in-process broker against the same
+channel ledger when standalone) using the exact same <code>BuildWrite</code>, <code>sending</code>
+pre-persistence, idempotency key checks, and <code>WRITE_UNCERTAIN</code> barrier; <code>agent.sock</code>
+and <code>broker.json</code> (<code>broker serve</code>) never permit <code>write.direct</code>. The broker rechecks
+policy, expiry and event-target binding. It records <code>sending</code> durably before
+token/network I/O. Concurrency is serialized around approval, while an exclusive
+state lock prevents another process using the same ledger. A returned remote ID is
+retained on success; a later persistence failure reports it explicitly. A failed
+approval or direct write retains the replay barrier and returns <code>WRITE_UNCERTAIN</code>.
+Its <code>details.failure</code> and the proposal's optional <code>failure</code> record carry the same
+evidence:</p>
 <table>
 <thead>
 <tr>

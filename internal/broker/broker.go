@@ -253,6 +253,11 @@ func (b *Broker) Handle(ctx context.Context, r Request, admin bool) (Response, e
 			return Response{}, denied()
 		}
 		return b.approve(ctx, r)
+	case "write.direct":
+		if !admin {
+			return Response{}, denied()
+		}
+		return b.directWrite(ctx, r)
 	default:
 		return Response{}, e.New(e.CategoryUsage, "UNKNOWN_OPERATION", "This broker operation is not supported.")
 	}
@@ -446,6 +451,84 @@ func (b *Broker) approve(ctx context.Context, r Request) (Response, error) {
 	if _, err := b.saveProposal(p); err != nil {
 		return Response{}, err
 	}
+	return b.sendRecordedProposal(ctx, p)
+}
+
+func (b *Broker) directWrite(ctx context.Context, r Request) (Response, error) {
+	if !b.Config.DirectWrites {
+		return Response{}, e.New(e.CategoryPermission, "DIRECT_WRITE_DISABLED", "Direct writes are disabled for this channel.").
+			WithHint("Set read_only: false and write_mode: direct in profile.yaml (for example: wecom-channel-cli serve --channel NAME --write-mode direct --save), or use propose + proposal review.")
+	}
+	if r.Write == nil {
+		return Response{}, e.New(e.CategoryUsage, "WRITE_REQUIRED", "A write request is required.")
+	}
+	w := *r.Write
+	if err := b.validateWrite(w); err != nil {
+		return Response{}, err
+	}
+	plan, _ := apiclient.BuildWrite(w)
+	policy := apiclient.Digest(b.Config)
+	digest := apiclient.Digest(struct {
+		Bot, Policy string
+		Request     apiclient.WriteRequest
+		Plan        apiclient.Plan
+	}{b.Config.Bot, policy, w, plan})
+	now := b.Now()
+	p := state.Proposal{
+		ID:      digest,
+		Digest:  digest,
+		Policy:  policy,
+		Request: w,
+		Plan:    plan,
+		Created: now.Unix(),
+		Expires: now.Add(time.Duration(b.Config.ProposalTTLSeconds) * time.Second).Unix(),
+		Status:  "pending",
+	}
+	if r.DryRun {
+		return item(map[string]any{"dry_run": true, "direct_write": true, "proposal": p, "blocked_by_read_only": b.Config.ReadOnly}, w.Channel, w.Post, w.Event), nil
+	}
+	if b.Config.ReadOnly {
+		return Response{}, e.New(e.CategoryPermission, "READONLY_BLOCKED", "The operator configured this broker as read-only.")
+	}
+	if !r.Yes {
+		return Response{}, confirmation()
+	}
+	b.approvalMu.Lock()
+	defer b.approvalMu.Unlock()
+	if err := b.Store.Update(func(s *state.Snapshot) error {
+		for _, old := range s.Proposals {
+			if old.Request.Key == w.Key {
+				if old.Digest != digest {
+					return e.New(e.CategoryConflict, "KEY_REUSED", "This idempotency key belongs to a different immutable proposal.")
+				}
+				if old.Status != "pending" {
+					return e.New(e.CategoryConflict, "PROPOSAL_TERMINAL", "This write key is already finalized or uncertain and cannot be replayed automatically.").WithHint("Inspect proposal get; reconcile an uncertain send through the operator socket.")
+				}
+				if old.Policy != policy {
+					return e.New(e.CategoryConflict, "POLICY_CHANGED", "The operator policy changed after this proposal was created.")
+				}
+				if old.Expires <= now.Unix() {
+					return e.New(e.CategoryConflict, "PROPOSAL_EXPIRED", "The proposal expired; review current context before retrying with a new key.")
+				}
+				old.Status = "sending"
+				s.Proposals[old.ID] = old
+				p = old
+				return nil
+			}
+		}
+		if len(s.Proposals) >= b.Config.MaxProposals {
+			return e.New(e.CategoryRateLimit, "LEDGER_FULL", "The proposal ledger is full; ask the operator to review its capacity. Do not delete the ledger to retry.")
+		}
+		p.Status = "sending"
+		s.Proposals[p.ID] = p
+		return nil
+	}); err != nil {
+		return Response{}, err
+	}
+	return b.sendRecordedProposal(ctx, p)
+}
+
+func (b *Broker) sendRecordedProposal(ctx context.Context, p state.Proposal) (Response, error) {
 	result, sendErr := b.API.Send(ctx, p.Request)
 	if sendErr != nil {
 		return Response{}, b.recordWriteFailure(p, sendErr)

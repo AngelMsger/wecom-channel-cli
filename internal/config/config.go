@@ -51,6 +51,10 @@ type Config struct {
 	PollConcurrency        int       `json:"poll_concurrency,omitempty"`
 	UpstreamProxy          string    `json:"upstream_proxy,omitempty"`
 	UpstreamTimeoutSeconds int       `json:"upstream_timeout_seconds,omitempty"`
+	// DirectWrites is an in-memory operator capability populated only from
+	// profile.yaml (write_mode: direct) in unified local commands. It is never
+	// loaded from broker.json so strict multi-user deployments remain proposal-only.
+	DirectWrites bool `json:"-"`
 }
 
 func Default() Config {
