@@ -99,12 +99,11 @@ func TestProfileLoadSaveAndValidation(t *testing.T) {
 	if err := ch.SetWriteMode(WriteModeReadOnly); err != nil || ch.EffectiveWriteMode() != WriteModeReadOnly || ch.ReadOnly == nil || !*ch.ReadOnly {
 		t.Fatalf("SetWriteMode(readonly) failed: err=%v ch=%+v", err, ch)
 	}
-	p := DefaultProfile("bot-1")
+	p = DefaultProfile("bot-1")
 	p.Channels = []ProfileChannel{{ID: "ch-1", WriteMode: WriteModeReadOnly}}
 	if err := p.Validate(); err != nil {
 		t.Fatalf("explicit readonly mode: %v", err)
 	}
-	writable := false
 	p.Channels[0].ReadOnly = &writable
 	if err := p.Validate(); err == nil {
 		t.Fatal("conflicting readonly settings were accepted")
