@@ -8,12 +8,12 @@ An agent-facing connector for WeCom's grayscale channel APIs. It reads channel
 content, watches changes by polling or encrypted callbacks, and lets an agent
 propose text posts, replies or native emoji reactions for independent operator approval.
 
-**Status: [0.6.1 is published](https://www.npmjs.com/package/@angelmsger/wecom-channel-cli/v/0.6.1), tested offline against synthetic services and
+**Status: [npm package 0.7.0](https://www.npmjs.com/package/@angelmsger/wecom-channel-cli/v/0.7.0), tested offline against synthetic services and
 WeCom's published cryptographic vector. Live authentication, discovery, whole-channel
 and thread polling, filtering and checkpoint resume passed in one test tenant.
 Distinct-user isolation passed in a synthetic Linux container; actual production
 deployment and live sending remain unverified.** Linux and macOS are supported.
-Download native binaries from the [GitHub release](https://github.com/AngelMsger/wecom-channel-cli/releases/tag/v0.6.1).
+Download native binaries from the [GitHub release](https://github.com/AngelMsger/wecom-channel-cli/releases/tag/v0.7.0).
 
 The CLI is a client of a small credential-holding broker. The agent gets a Unix
 socket for bounded reads and proposals. A separate private socket approves the
@@ -27,7 +27,7 @@ Read the [security and deployment guide](docs/security.md) before connecting a b
 With Node.js 20 or newer, run this in a trusted operator setup session:
 
 ```sh
-npm install -g @angelmsger/wecom-channel-cli@0.6.1
+npm install -g @angelmsger/wecom-channel-cli@0.7.0
 wecom-channel-cli version
 wecom-channel-cli auth guide
 ```
@@ -74,17 +74,29 @@ wecom-channel-cli serve --channel Engineering \
   --webhook-url https://grok.example.invalid/routines/ID/webhook \
   --webhook-token-env GROK_ROUTINE_SENDER_KEY --save
 
-# 3. Inspect real daemon liveness (flock probe), per-channel health, and webhook counters
+# 3. Inspect real daemon liveness (flock probe), per-channel health, write_mode, and webhook counters
 wecom-channel-cli status
 wecom-channel-cli status --check --max-stale 10m
+
+# 4a. Human-in-the-loop publishing (default when writes are enabled with --write-mode proposal):
+#     Agents submit drafts via `post/reply/reaction propose`, then you approve in one command:
+wecom-channel-cli proposal review
+
+# 4b. Or opt a local channel into operator-only direct publishing (still recorded in the ledger):
+wecom-channel-cli serve --channel Engineering --write-mode direct --save
+wecom-channel-cli post create --channel Engineering --key doc-2026-11-11 --stdin --yes < notes.md
 ```
 
 `serve` runs continuously until interrupted, cleans stale Unix sockets on restart,
 auto-syncs client contexts into `config.yaml` (so `post list` / `reply list` work
 immediately), retries transient cross-region read drops automatically with idle-pool
 eviction and unlimited steady-state backoff, and keeps tuning changes (intervals,
-timeouts, budgets, proxy URL) from invalidating saved checkpoints. Pass `--strict-fs`
-when strict ancestor-to-`/` directory ownership checks are desired.
+timeouts, budgets, proxy URL) from invalidating saved checkpoints. Channels default
+to `read_only: true` (`write_mode: readonly`); enabling `--write-mode proposal`
+allows agent proposals reviewed via `proposal review`, while `--write-mode direct`
+enables trusted local operator direct writes (`post create`, `reply create`,
+`reaction set`) without relaxing `agent.sock` or multi-user `broker serve` isolation.
+Pass `--strict-fs` when strict ancestor-to-`/` directory ownership checks are desired.
 
 For strict multi-user Linux host isolation (separate `wecom-channel`, `wecom-relay`,
 and sandboxed worker OS accounts), continue with [Operator setup](#operator-setup)

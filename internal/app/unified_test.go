@@ -243,13 +243,16 @@ func TestConnectRealHTTPClientDecodingAndSelection(t *testing.T) {
 		t.Fatalf("expected saved catalog preserved on partial discovery failure, got %+v err=%v", p3.Channels, err)
 	}
 
-	// Managed worker environment must be rejected on connect/listen/serve/auth logout.
+	// Managed worker environment must be rejected on operator profile commands.
 	t.Setenv("WECOM_CHANNEL_SOCKET", "/tmp/managed.sock")
 	for _, args := range [][]string{
 		{"--config-dir", dir, "connect", "--dry-run"},
 		{"--config-dir", dir, "listen", "--dry-run"},
 		{"--config-dir", dir, "serve", "--dry-run"},
 		{"--config-dir", dir, "auth", "logout", "--dry-run"},
+		{"--config-dir", dir, "post", "create", "--channel", "Engineering", "--text", "hi", "--dry-run"},
+		{"--config-dir", dir, "reply", "create", "--channel", "Engineering", "--post", "p1", "--text", "hi", "--dry-run"},
+		{"--config-dir", dir, "reaction", "set", "--channel", "Engineering", "--post", "p1", "--emoji-type", "1", "--action", "add", "--dry-run"},
 	} {
 		if _, _, err := runRootWithRuntime(context.Background(), rt, args...); e.Safe(err).Code != "PROFILE_CONNECTION_CONFLICT" {
 			t.Fatalf("expected PROFILE_CONNECTION_CONFLICT for %v with WECOM_CHANNEL_SOCKET set, got %v", args, err)

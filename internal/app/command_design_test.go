@@ -13,11 +13,14 @@ import (
 func TestCanonicalCommandResponsibilities(t *testing.T) {
 	root := NewRootCmd()
 	for group, want := range map[string][]string{
+		"post":     {"create", "get", "list", "propose"},
+		"reply":    {"create", "get", "list", "propose"},
+		"reaction": {"list", "propose", "set", "types"},
 		"event":    {"context", "get", "list", "watch"},
 		"relay":    {"check", "claim", "consume", "notify", "resolve", "run", "status"},
 		"policy":   {"example", "validate"},
 		"config":   {"delete-context", "get-contexts", "path", "set-context", "use-context"},
-		"proposal": {"approve", "get", "list", "reject", "resolve"},
+		"proposal": {"approve", "get", "list", "reject", "resolve", "review"},
 		"auth":     {"check", "guide", "logout"},
 		"search":   {"get", "start"},
 	} {

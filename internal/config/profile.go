@@ -65,13 +65,50 @@ type ProfileWebhook struct {
 	Proxy              string   `yaml:"proxy,omitempty" json:"proxy,omitempty"`
 }
 
+const (
+	WriteModeReadOnly = "readonly"
+	WriteModeProposal = "proposal"
+	WriteModeDirect   = "direct"
+)
+
 type ProfileChannel struct {
-	ID       string `yaml:"id" json:"topic_id"`
-	Name     string `yaml:"name" json:"topic_name"`
-	Context  string `yaml:"context,omitempty" json:"context,omitempty"`
-	Created  int64  `yaml:"created_at,omitempty" json:"create_time,omitempty"`
-	Selected bool   `yaml:"selected" json:"selected"`
-	ReadOnly *bool  `yaml:"read_only,omitempty" json:"read_only,omitempty"`
+	ID        string `yaml:"id" json:"topic_id"`
+	Name      string `yaml:"name" json:"topic_name"`
+	Context   string `yaml:"context,omitempty" json:"context,omitempty"`
+	Created   int64  `yaml:"created_at,omitempty" json:"create_time,omitempty"`
+	Selected  bool   `yaml:"selected" json:"selected"`
+	ReadOnly  *bool  `yaml:"read_only,omitempty" json:"read_only,omitempty"`
+	WriteMode string `yaml:"write_mode,omitempty" json:"write_mode,omitempty"`
+}
+
+func (ch ProfileChannel) EffectiveWriteMode() string {
+	if ch.ReadOnly == nil || *ch.ReadOnly {
+		return WriteModeReadOnly
+	}
+	if ch.WriteMode == WriteModeDirect {
+		return WriteModeDirect
+	}
+	return WriteModeProposal
+}
+
+func (ch *ProfileChannel) SetWriteMode(mode string) error {
+	switch strings.TrimSpace(mode) {
+	case WriteModeReadOnly:
+		ro := true
+		ch.ReadOnly = &ro
+		ch.WriteMode = ""
+	case WriteModeProposal:
+		ro := false
+		ch.ReadOnly = &ro
+		ch.WriteMode = WriteModeProposal
+	case WriteModeDirect:
+		ro := false
+		ch.ReadOnly = &ro
+		ch.WriteMode = WriteModeDirect
+	default:
+		return e.New(e.CategoryUsage, "BAD_WRITE_MODE", "Use --write-mode readonly, proposal, or direct.")
+	}
+	return nil
 }
 
 func ProfilePath(dir string) string {
@@ -173,6 +210,19 @@ func (p Profile) Validate() error {
 				return e.New(e.CategoryConfig, "PROFILE_INVALID", "Channel context names must be unique lowercase identifiers.")
 			}
 			seenCtx[ch.Context] = true
+		}
+		switch ch.WriteMode {
+		case "", WriteModeProposal:
+		case WriteModeReadOnly:
+			if ch.ReadOnly != nil && !*ch.ReadOnly {
+				return e.New(e.CategoryConfig, "PROFILE_INVALID", "write_mode=readonly conflicts with read_only: false.")
+			}
+		case WriteModeDirect:
+			if ch.ReadOnly == nil || *ch.ReadOnly {
+				return e.New(e.CategoryConfig, "PROFILE_INVALID", "write_mode=direct requires read_only: false on the same channel.")
+			}
+		default:
+			return e.New(e.CategoryConfig, "PROFILE_INVALID", "Channel write_mode must be readonly, proposal, or direct.")
 		}
 	}
 	return nil

@@ -248,7 +248,29 @@ discloses private information or exceeds the requested action even if its syntax
 is valid. Approval cannot retroactively protect information already sent by a
 privileged agent through another tool.
 
-`--yes` is confirmation only after access to the operator socket; it is not an
+`proposal review` streamlines interactive terminal review without relaxing that
+boundary: it requires a real TTY (`TTY_REQUIRED` on pipes or headless agent runs),
+rejects managed worker environments for both explicit and discovered sockets,
+escapes terminal control sequences and bidi overrides before printing untrusted
+content, defaults every item to skip, and provides no approve-all action. For
+non-interactive operator socket commands, `proposal approve/reject/resolve` accept
+a full 64-character ID or unique 8+ character hex prefix and default `--digest` to
+the proposal's exact digest when omitted; explicit `--digest` mismatches still fail
+with `DIGEST_MISMATCH`.
+
+In unified single-operator local deployments (`profile.yaml`), channels default to
+`read_only: true` (`write_mode: readonly`) and fall back to `write_mode: proposal`
+when `read_only: false`. Operators who initiate publications directly on their own
+workstation may explicitly opt a channel into `write_mode: direct` (for example via
+`serve --channel NAME --write-mode direct --save`) to use `post create`,
+`reply create`, and `reaction set` (`--yes`). Direct writes remain strictly
+unavailable in multi-user `broker serve` (`broker.json` rejects unknown direct-write
+fields), always fail with `POLICY_DENIED` on `agent.sock`, are rejected in managed
+worker sessions (`WECOM_CHANNEL_SOCKET` / `WECOM_CHANNEL_CONTEXT`), and still
+persist `sending -> sent/uncertain` in the channel ledger before remote I/O so
+idempotency and crash reconciliation remain identical.
+
+`--yes` is confirmation only after access to the operator authority; it is not an
 authentication token. There is no approve-all or auto-approve mode. Pending
 proposals expire after one hour by default (configurable down to 60 seconds).
 Policy changes invalidate existing proposals. Rejection is terminal.

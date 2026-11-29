@@ -176,11 +176,18 @@ queues immutable edge events into a private FIFO outbox drained in order only
 after delivery succeeds.
 
 The unified single-profile workflow (`connect`, `listen`, `serve`, `status`,
-`auth logout`) uses one `profile.yaml` and `agent-cli-kit/credstore` while
-sharing the same broker, self-exclusion, untrusted-envelope, and relay
-primitives. Credential-holding operator commands (`connect`, `listen`, `serve`,
-`auth logout`) reject managed worker environments (`WECOM_CHANNEL_SOCKET`,
+`auth logout`, `post/reply create`, `reaction set`, and profile-mode `proposal review`)
+uses one `profile.yaml` and `agent-cli-kit/credstore` while sharing the same broker,
+self-exclusion, untrusted-envelope, proposal ledger, and relay primitives.
+Operator profile commands reject managed worker environments (`WECOM_CHANNEL_SOCKET`,
 `WECOM_CHANNEL_CONTEXT`) and acquire `profile.lock` before saving `profile.yaml`.
+Per-channel `write_mode` defaults to `readonly` (or `proposal` when `read_only: false`);
+opt-in `write_mode: direct` is loaded only in-memory from `profile.yaml` (`Config.DirectWrites`
+is `json:"-"` so `broker.json` remains proposal-only), is always denied on `agent.sock`,
+and still persists `sending -> sent/uncertain` in the channel ledger before remote I/O.
+`proposal review` requires a real TTY, escapes terminal controls/bidi overrides, defaults
+to skip, and has no approve-all; `proposal approve/reject/resolve` accept a full ID or
+unique 8+ hex prefix and verify any explicit `--digest`.
 `decodeTopic` must decode both real JSON-redacted `map[string]any` records from
 `HTTPClient.Read` and typed `apiclient.Topic` values. Read-only protocol POSTs
 (`get_token`, `Reader` calls) use `transport.AsRead` with idle-pool eviction on
@@ -190,8 +197,8 @@ only). Keep operational tuning (timeouts, retries, poll intervals, concurrency,
 budgets, batching, proxy) out of `ScopeDigest` and `ConsumerDigest` so tuning
 edits never break bindings. Broker socket bind may unlink only verified dead
 stale Unix sockets, never live sockets or non-socket files. `status` probes
-`serve.lock` with non-blocking `flock` for real liveness, exposes `admin_socket`
-and `delivery_state`, and surfaces blocked channels and failed webhooks under
+`serve.lock` with non-blocking `flock` for real liveness, exposes `admin_socket`,
+`write_mode`, and `delivery_state`, and surfaces blocked channels and failed webhooks under
 `--check`. `serve --retry-failed` resets terminal delivery failures while still
 refusing to clear `unknown` outcomes under `on_uncertain: halt`. Strict ancestor
 checks remain mandatory for multi-user `broker serve` and standalone `relay run`;

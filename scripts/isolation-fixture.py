@@ -77,6 +77,10 @@ def main():
                    "operator_admin_socket": cli(10001, 20001, "a", "approval", "list", admin=True).returncode == 0}
         forbidden = cli(10002, 20001, "a", "approval", "list")
         results["agent_cannot_approve"] = forbidden.returncode != 0 and "POLICY_DENIED" in forbidden.stderr
+        direct = cli(10002, 20001, "a", "post", "create", "--channel", "channel-a", "--text", "hi", "--yes")
+        results["agent_cannot_direct_write"] = direct.returncode != 0 and "PROFILE_CONNECTION_CONFLICT" in direct.stderr
+        review = cli(10002, 20001, "a", "proposal", "review")
+        results["agent_cannot_review_headless"] = review.returncode != 0 and "TTY_REQUIRED" in review.stderr
         # This child has no host mounts, credentials, root UID or effective capabilities.
         probe = r'''
 import errno, json, os, pathlib, socket, sys

@@ -74,6 +74,43 @@ func TestProfileLoadSaveAndValidation(t *testing.T) {
 	if err := bad.Validate(); err == nil {
 		t.Fatal("expected duplicate channel IDs to fail validation")
 	}
+	bad = DefaultProfile("bot-123")
+	bad.Channels = []ProfileChannel{{ID: "ch-1", Name: "A", WriteMode: WriteModeDirect}}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("expected write_mode=direct without read_only=false to fail validation")
+	}
+	bad = DefaultProfile("bot-123")
+	writable := false
+	bad.Channels = []ProfileChannel{{ID: "ch-1", Name: "A", ReadOnly: &writable, WriteMode: "auto"}}
+	if err := bad.Validate(); err == nil {
+		t.Fatal("expected unknown write_mode to fail validation")
+	}
+
+	var ch ProfileChannel
+	if ch.EffectiveWriteMode() != WriteModeReadOnly {
+		t.Fatalf("default write mode = %q, want readonly", ch.EffectiveWriteMode())
+	}
+	if err := ch.SetWriteMode(WriteModeProposal); err != nil || ch.EffectiveWriteMode() != WriteModeProposal || ch.ReadOnly == nil || *ch.ReadOnly {
+		t.Fatalf("SetWriteMode(proposal) failed: err=%v ch=%+v", err, ch)
+	}
+	if err := ch.SetWriteMode(WriteModeDirect); err != nil || ch.EffectiveWriteMode() != WriteModeDirect || ch.ReadOnly == nil || *ch.ReadOnly {
+		t.Fatalf("SetWriteMode(direct) failed: err=%v ch=%+v", err, ch)
+	}
+	if err := ch.SetWriteMode(WriteModeReadOnly); err != nil || ch.EffectiveWriteMode() != WriteModeReadOnly || ch.ReadOnly == nil || !*ch.ReadOnly {
+		t.Fatalf("SetWriteMode(readonly) failed: err=%v ch=%+v", err, ch)
+	}
+	p = DefaultProfile("bot-1")
+	p.Channels = []ProfileChannel{{ID: "ch-1", WriteMode: WriteModeReadOnly}}
+	if err := p.Validate(); err != nil {
+		t.Fatalf("explicit readonly mode: %v", err)
+	}
+	p.Channels[0].ReadOnly = &writable
+	if err := p.Validate(); err == nil {
+		t.Fatal("conflicting readonly settings were accepted")
+	}
+	if err := ch.SetWriteMode("bogus"); err == nil {
+		t.Fatal("expected invalid SetWriteMode to fail")
+	}
 }
 
 func TestChannelContextNameAndSocketPathLimit(t *testing.T) {

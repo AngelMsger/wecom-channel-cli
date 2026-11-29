@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-11-29
+
+### Added
+
+- Add interactive `proposal review` for trusted operator terminals: automatically discovers each active channel's private `admin_socket` from `serve` (or uses explicit `--socket <operator_socket>` for `broker serve`), displays sanitized untrusted content and full digest, defaults to skip with no approve-all, requires a real TTY, and rejects managed worker environments.
+- Simplify `proposal approve`, `proposal reject`, and `proposal resolve` (and legacy `approval` aliases) to accept a positional ID or `--id` with either a full 64-character ID or a unique 8+ character lowercase hex prefix, defaulting `--digest` to the proposal's exact digest when omitted (explicit `--digest` mismatches still fail with `DIGEST_MISMATCH`).
+- Add opt-in per-channel `write_mode` (`readonly`, `proposal`, `direct`) in `profile.yaml` and `serve --write-mode <mode> --save` (surfaced in `status` and preserved across `connect` refreshes), along with operator-only `post create`, `reply create`, and `reaction set` (`--yes`, `--dry-run`, optional `--key`) for trusted local sessions (via running `serve`'s `admin_socket` or standalone against the same channel ledger). Multi-user `broker serve` (`broker.json`), `agent.sock`, and managed worker environments (`WECOM_CHANNEL_SOCKET` / `WECOM_CHANNEL_CONTEXT`) remain strictly proposal-only.
+- Verify the private service snapshot before routing operator actions. Resolve ID prefixes with either an omitted or explicit digest.
+- Update companion Skill and handshake to 0.1.19.
+
 ## [0.6.1] — 2026-11-29
 
 - Commit each listener incident and its pending notification together. Resume interrupted publication without repeating an already queued event.

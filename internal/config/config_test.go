@@ -27,7 +27,7 @@ func TestPolicyDefaultsAndStrictness(t *testing.T) {
 	if _, err := Load(path); err != nil {
 		t.Fatal(err)
 	}
-	for _, extra := range []string{`,"read_only":false`, `,"allow_all":true`} {
+	for _, extra := range []string{`,"read_only":false`, `,"allow_all":true`, `,"direct_writes":true`} {
 		data := append(append([]byte{}, b[:len(b)-1]...), []byte(extra+"}")...)
 		_ = os.WriteFile(path, data, 0600)
 		if _, err := Load(path); err == nil {

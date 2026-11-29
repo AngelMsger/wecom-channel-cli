@@ -42,6 +42,7 @@ type ChannelStatus struct {
 	Context             string                `json:"context"`
 	AgentSocket         string                `json:"agent_socket"`
 	AdminSocket         string                `json:"admin_socket"`
+	WriteMode           string                `json:"write_mode,omitempty"`
 	State               string                `json:"state"`
 	LastSuccessAt       int64                 `json:"last_success_at,omitempty"`
 	LastAttemptAt       int64                 `json:"last_attempt_at,omitempty"`
@@ -218,7 +219,7 @@ func syncServeClientContexts(configDir, bot string, entries []ChannelStatus) err
 
 func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 	var selection channelSelection
-	var webhookURL, webhookTokenEnv, deliveryMode, onUncertain, proxy, dataDir string
+	var webhookURL, webhookTokenEnv, deliveryMode, onUncertain, writeMode, proxy, dataDir string
 	var interval time.Duration
 	var saveFlags, retryFailed, strictFS, dry bool
 
@@ -234,6 +235,7 @@ func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 			"  4. Writes live health snapshots readable by `wecom-channel-cli status`.\n" +
 			"Runs continuously until SIGINT/SIGTERM (no 24-hour forced exit).",
 		Example: "  wecom-channel-cli serve\n" +
+			"  wecom-channel-cli serve --channel Engineering --write-mode direct --save\n" +
 			"  wecom-channel-cli serve --channel Engineering --webhook-url https://... --webhook-token-env GROK_ROUTINE_SENDER_KEY --save\n" +
 			"  wecom-channel-cli serve --retry-failed\n" +
 			"  wecom-channel-cli status",
@@ -243,6 +245,7 @@ func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 	cmd.Flags().StringVar(&webhookTokenEnv, "webhook-token-env", "", "Environment variable name holding the webhook Bearer token (e.g. GROK_ROUTINE_SENDER_KEY)")
 	cmd.Flags().StringVar(&deliveryMode, "delivery-mode", "", "Webhook contract: http_accepted (default, Grok) or explicit_ack")
 	cmd.Flags().StringVar(&onUncertain, "on-uncertain", "", "Action on post-send uncertain webhook outcome: skip (default), retry, or halt")
+	cmd.Flags().StringVar(&writeMode, "write-mode", "", "Write mode for selected channels: readonly (default), proposal, or direct (operator-only direct publish)")
 	cmd.Flags().StringVar(&proxy, "proxy", "", "Optional explicit proxy URL (http/https/socks5/socks5h)")
 	cmd.Flags().StringVar(&dataDir, "data-dir", "", "Optional private data directory override")
 	cmd.Flags().DurationVar(&interval, "interval", 0, "Optional poll interval override (5s–1h)")
@@ -258,6 +261,12 @@ func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 		}
 		if cmd.Flags().Changed("interval") && (interval < 5*time.Second || interval > time.Hour) {
 			return e.New(e.CategoryUsage, "SERVE_OPTIONS", "--interval must be between 5s and 1h.")
+		}
+		if cmd.Flags().Changed("write-mode") {
+			var probe config.ProfileChannel
+			if err := probe.SetWriteMode(writeMode); err != nil {
+				return err
+			}
 		}
 		if cmd.Flags().Changed("proxy") {
 			if _, err := transport.ValidateProxyURL(proxy); err != nil {
@@ -342,6 +351,15 @@ func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 				return err
 			}
 		}
+		if cmd.Flags().Changed("write-mode") {
+			for i := range p.Channels {
+				if p.Channels[i].Selected {
+					if err = p.Channels[i].SetWriteMode(writeMode); err != nil {
+						return err
+					}
+				}
+			}
+		}
 		channels := p.SelectedChannels()
 		if len(channels) == 0 {
 			return e.New(e.CategoryUsage, "NO_CHANNELS_SELECTED", "Select at least one channel with --channel NAME or --all.")
@@ -377,6 +395,7 @@ func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 				Context:     ctxName,
 				AgentSocket: agentSock,
 				AdminSocket: adminSock,
+				WriteMode:   ch.EffectiveWriteMode(),
 				State:       "starting",
 			}
 			if webhookEnabled {
@@ -490,6 +509,7 @@ func (s *appState) serveCommand(runtime profileRuntime) *cobra.Command {
 				Context:     ctxName,
 				AgentSocket: agentSock,
 				AdminSocket: adminSock,
+				WriteMode:   ch.EffectiveWriteMode(),
 				State:       "starting",
 			}
 			if webhookEnabled {
