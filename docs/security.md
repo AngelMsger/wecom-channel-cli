@@ -250,7 +250,7 @@ privileged agent through another tool.
 
 `proposal review` streamlines interactive terminal review without relaxing that
 boundary: it requires a real TTY (`TTY_REQUIRED` on pipes or headless agent runs),
-rejects managed worker environments when discovering `serve`'s `admin_socket`,
+rejects managed worker environments for both explicit and discovered sockets,
 escapes terminal control sequences and bidi overrides before printing untrusted
 content, defaults every item to skip, and provides no approve-all action. For
 non-interactive operator socket commands, `proposal approve/reject/resolve` accept

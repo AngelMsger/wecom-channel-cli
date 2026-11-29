@@ -129,6 +129,13 @@ func TestProposalApproveOptionalDigestAndUniquePrefix(t *testing.T) {
 		t.Fatalf("expected DIGEST_MISMATCH for explicit wrong digest, got %v", err)
 	}
 
+	if _, _, err := runRootWithRuntime(context.Background(), rt, "--socket", adminSock, "proposal", "approve", id1[:8], "--digest", "wrong", "--yes"); e.Safe(err).Code != "DIGEST_MISMATCH" {
+		t.Fatalf("prefix with mismatched digest: %v", err)
+	}
+	if _, _, err := runRootWithRuntime(context.Background(), rt, "--socket", adminSock, "proposal", "approve", id1[:8], "--digest", id1, "--dry-run", "--yes"); err != nil {
+		t.Fatalf("prefix with matching digest: %v", err)
+	}
+
 	// Passing both positional ID and --id fails cleanly with DUPLICATE_ID.
 	if _, _, err := runRootWithRuntime(context.Background(), rt, "--socket", adminSock, "proposal", "approve", id1, "--id", id1, "--yes"); e.Safe(err).Code != "DUPLICATE_ID" {
 		t.Fatalf("expected DUPLICATE_ID, got %v", err)
@@ -243,6 +250,12 @@ func TestProposalReviewInteractiveWorkflowAndGuards(t *testing.T) {
 		t.Fatalf("expected PROFILE_CONNECTION_CONFLICT in managed worker env, got %v", err)
 	}
 	t.Setenv("WECOM_CHANNEL_CONTEXT", "")
+
+	t.Setenv("WECOM_CHANNEL_SOCKET", agentSock)
+	if _, _, err := runRootWithIO(context.Background(), rt, "a\n", "--socket", adminSock, "proposal", "review"); e.Safe(err).Code != "PROFILE_CONNECTION_CONFLICT" {
+		t.Fatalf("expected managed socket environment to block interactive review, got %v", err)
+	}
+	t.Setenv("WECOM_CHANNEL_SOCKET", "")
 
 	// Read-only CLI env blocks approval until --allow-writes is passed.
 	t.Setenv("WECOM_CHANNEL_CLI_READ_ONLY", "true")

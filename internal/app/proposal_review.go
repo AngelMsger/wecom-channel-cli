@@ -60,7 +60,7 @@ func listAllProposals(ctx context.Context, socket string, base broker.Request) (
 	var all []state.Proposal
 	seen := map[string]bool{}
 	cursor := ""
-	for pageNum := 0; pageNum < 100; pageNum++ {
+	for {
 		req := base
 		req.Operation = "approval.list"
 		req.ID = ""
@@ -69,7 +69,7 @@ func listAllProposals(ctx context.Context, socket string, base broker.Request) (
 		req.DryRun = false
 		req.Outcome = ""
 		req.RemoteID = ""
-		req.Query = apiclient.Query{Limit: 100, Cursor: cursor}
+		req.Query = apiclient.Query{Limit: 10, Cursor: cursor}
 		resp, err := broker.Call(ctx, socket, req)
 		if err != nil {
 			return nil, err
@@ -110,10 +110,12 @@ func (s *appState) callProposalAction(cmd *cobra.Command, r broker.Request) erro
 	ctx, cancel := context.WithTimeout(cmd.Context(), s.timeout)
 	defer cancel()
 
-	if r.ID != "" && r.Digest == "" {
+	if r.ID != "" {
 		switch {
 		case len(r.ID) == 64 && isLowerHex(r.ID):
-			r.Digest = r.ID
+			if !cmd.Flags().Changed("digest") {
+				r.Digest = r.ID
+			}
 		case len(r.ID) >= 8 && len(r.ID) < 64 && isLowerHex(r.ID):
 			proposals, listErr := listAllProposals(ctx, socket, r)
 			if listErr != nil {
@@ -130,7 +132,9 @@ func (s *appState) callProposalAction(cmd *cobra.Command, r broker.Request) erro
 				return e.New(e.CategoryNotFound, "NOT_FOUND", "No retained proposal matches this ID prefix.")
 			case 1:
 				r.ID = matches[0].ID
-				r.Digest = matches[0].Digest
+				if !cmd.Flags().Changed("digest") {
+					r.Digest = matches[0].Digest
+				}
 			default:
 				prefixes := make([]string, 0, len(matches))
 				for _, m := range matches {
@@ -143,10 +147,6 @@ func (s *appState) callProposalAction(cmd *cobra.Command, r broker.Request) erro
 				return e.New(e.CategoryConflict, "AMBIGUOUS_PROPOSAL_ID", "Several retained proposals match this prefix; supply more characters or the full ID.").
 					WithDetails(map[string]any{"matches": prefixes})
 			}
-		default:
-			// Forward non-prefix IDs so agent sockets still fail with POLICY_DENIED
-			// and operator sockets return NOT_FOUND or DIGEST_MISMATCH.
-			r.Digest = r.ID
 		}
 	}
 
@@ -200,20 +200,36 @@ type pendingReviewItem struct {
 func (s *appState) loadServeStatus(dir, dataDir string, strictFS bool) (string, ServiceStatus, bool, bool, error) {
 	resolvedData := dataDir
 	if resolvedData == "" {
-		if p, exists, err := config.LoadProfile(dir, strictFS); err == nil && exists {
+		p, exists, err := config.LoadProfile(dir, strictFS)
+		if err != nil {
+			return "", ServiceStatus{}, false, false, err
+		}
+		if exists {
 			resolvedData = p.EffectiveDataDir(dir)
 		} else {
 			resolvedData = filepath.Join(dir, "data")
 		}
 	}
-	if eval, err := filepath.EvalSymlinks(resolvedData); err == nil {
-		resolvedData = eval
-	}
-	running, _ := securefs.ProbeLock(filepath.Join(resolvedData, "serve.lock"))
-	raw, readErr := os.ReadFile(filepath.Join(resolvedData, "status.json"))
 	var st ServiceStatus
-	hasSnapshot := readErr == nil && json.Unmarshal(raw, &st) == nil && st.Version == 1
-	return resolvedData, st, running, hasSnapshot, nil
+	if _, err := os.Lstat(resolvedData); os.IsNotExist(err) {
+		return resolvedData, st, false, false, nil
+	}
+	resolvedData, err := securefs.EnsurePrivateDir(resolvedData, strictFS)
+	if err != nil {
+		return "", st, false, false, err
+	}
+	running, err := securefs.ProbeLock(filepath.Join(resolvedData, "serve.lock"))
+	if err != nil {
+		return "", st, false, false, e.New(e.CategoryConfig, "SERVICE_LOCK_UNREADABLE", "Could not verify the daemon lock in the selected data directory.")
+	}
+	if !running {
+		return resolvedData, st, false, false, nil
+	}
+	raw, err := securefs.ReadPrivateFile(filepath.Join(resolvedData, "status.json"), 8<<20, false, strictFS)
+	if err != nil || json.Unmarshal(raw, &st) != nil || st.Version != 1 {
+		return "", st, true, false, e.New(e.CategoryConflict, "SERVICE_STATUS_UNAVAILABLE", "The daemon holds the lock but its private status snapshot is unavailable. Check service status before retrying.")
+	}
+	return resolvedData, st, true, true, nil
 }
 
 func matchChannelStatus(channels []ChannelStatus, selector string) ([]ChannelStatus, error) {
@@ -267,15 +283,15 @@ func (s *appState) proposalReviewCommand(runtime profileRuntime) *cobra.Command 
 					WithHint("Run proposal review in an interactive terminal, or use proposal approve --id ID --yes on the operator socket.")
 			}
 
-			explicitSocket := s.socket
-			if explicitSocket == "" {
-				explicitSocket = os.Getenv("WECOM_CHANNEL_SOCKET")
+			if os.Getenv("WECOM_CHANNEL_SOCKET") != "" || os.Getenv("WECOM_CHANNEL_CONTEXT") != "" {
+				return e.New(e.CategoryUsage, "PROFILE_CONNECTION_CONFLICT", "Interactive review requires an operator session without WECOM_CHANNEL_SOCKET or WECOM_CHANNEL_CONTEXT.")
 			}
+			explicitSocket := s.socket
 
 			var targets []reviewTarget
 			if explicitSocket != "" {
-				if cmd.Flags().Changed("channel") || cmd.Flags().Changed("data-dir") || cmd.Flags().Changed("strict-fs") || cmd.Flag("use-context").Changed || os.Getenv("WECOM_CHANNEL_CONTEXT") != "" {
-					return e.New(e.CategoryUsage, "PROFILE_CONNECTION_CONFLICT", "Do not combine --socket or WECOM_CHANNEL_SOCKET with --channel, --data-dir, --strict-fs, --use-context, or WECOM_CHANNEL_CONTEXT in proposal review.")
+				if cmd.Flags().Changed("channel") || cmd.Flags().Changed("data-dir") || cmd.Flags().Changed("strict-fs") || cmd.Flag("use-context").Changed {
+					return e.New(e.CategoryUsage, "PROFILE_CONNECTION_CONFLICT", "Pass --socket alone to select the operator socket for interactive review.")
 				}
 				targets = []reviewTarget{{label: "operator-socket", socket: explicitSocket}}
 			} else {

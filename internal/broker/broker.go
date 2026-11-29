@@ -462,6 +462,8 @@ func (b *Broker) directWrite(ctx context.Context, r Request) (Response, error) {
 	if r.Write == nil {
 		return Response{}, e.New(e.CategoryUsage, "WRITE_REQUIRED", "A write request is required.")
 	}
+	b.approvalMu.Lock()
+	defer b.approvalMu.Unlock()
 	w := *r.Write
 	if err := b.validateWrite(w); err != nil {
 		return Response{}, err
@@ -493,8 +495,6 @@ func (b *Broker) directWrite(ctx context.Context, r Request) (Response, error) {
 	if !r.Yes {
 		return Response{}, confirmation()
 	}
-	b.approvalMu.Lock()
-	defer b.approvalMu.Unlock()
 	if err := b.Store.Update(func(s *state.Snapshot) error {
 		for _, old := range s.Proposals {
 			if old.Request.Key == w.Key {

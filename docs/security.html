@@ -335,7 +335,7 @@ is valid. Approval cannot retroactively protect information already sent by a
 privileged agent through another tool.</p>
 <p><code>proposal review</code> streamlines interactive terminal review without relaxing that
 boundary: it requires a real TTY (<code>TTY_REQUIRED</code> on pipes or headless agent runs),
-rejects managed worker environments when discovering <code>serve</code>'s <code>admin_socket</code>,
+rejects managed worker environments for both explicit and discovered sockets,
 escapes terminal control sequences and bidi overrides before printing untrusted
 content, defaults every item to skip, and provides no approve-all action. For
 non-interactive operator socket commands, <code>proposal approve/reject/resolve</code> accept

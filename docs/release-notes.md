@@ -1,30 +1,15 @@
-# WeCom Channel CLI 0.6.1
+# WeCom Channel CLI 0.7.0
 
-This patch fixes alert delivery for standalone systemd relay listeners.
+Operators can inspect each pending proposal in a terminal and approve, reject or skip it. Scripted approval also accepts a unique proposal ID prefix with an optional exact digest.
 
-- A listener check records the incident together with the notification it owes.
-  If the process stops between writes, the next check finishes that publication.
-- Manual and service drains share an outbox lock. A failed stdout write leaves
-  the JSON batch queued. The notification service waits 30 seconds before
-  retrying a failed handler and allows each handler its full deadline.
-- Slow polling cycles and long-running webhook requests get their configured
-  time to finish. Hard-failure delays retain their fractional seconds.
+Single-profile operators can enable direct publication per channel. Direct posts, replies and reactions require explicit confirmation and use the same durable send ledger as reviewed proposals. Use a stable caller-chosen key when retrying scripted operations. Reconcile uncertain writes before sending again.
 
-## Upgrade from 0.6.0
-
-Install the CLI and reload companion Skill 0.1.18.
+## Upgrade from 0.6.1
 
 ```sh
-npm install -g @angelmsger/wecom-channel-cli@0.6.1
+npm install -g @angelmsger/wecom-channel-cli@0.7.0
 wecom-channel-cli version
 wecom-channel-cli skill install
 ```
 
-On systemd hosts, install the matching notify service and path templates and
-run `systemctl daemon-reload`. Restart a previously failed notify path unit to
-resume queued work. Keep the existing probe state file and outbox together.
-Delivery across a receiver-side crash is at least once. A handler can use the
-event ID to suppress repeat external actions. Consult receiver logs to
-reconcile any notifications already removed by an interrupted 0.6.0 drain.
-
-[Deployment guide](security.md) · [Listener monitoring](watching.md#monitor-each-expected-listener)
+Reload companion Skill 0.1.19 in the agent. Start an operator terminal and run `wecom-channel-cli proposal review` to use the existing proposal workflow. The [command guide](command-design.md) covers per-channel configuration.

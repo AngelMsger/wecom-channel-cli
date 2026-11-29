@@ -213,12 +213,16 @@ func (p Profile) Validate() error {
 		}
 		switch ch.WriteMode {
 		case "", WriteModeProposal:
+		case WriteModeReadOnly:
+			if ch.ReadOnly != nil && !*ch.ReadOnly {
+				return e.New(e.CategoryConfig, "PROFILE_INVALID", "write_mode=readonly conflicts with read_only: false.")
+			}
 		case WriteModeDirect:
 			if ch.ReadOnly == nil || *ch.ReadOnly {
 				return e.New(e.CategoryConfig, "PROFILE_INVALID", "write_mode=direct requires read_only: false on the same channel.")
 			}
 		default:
-			return e.New(e.CategoryConfig, "PROFILE_INVALID", "Channel write_mode must be proposal or direct.")
+			return e.New(e.CategoryConfig, "PROFILE_INVALID", "Channel write_mode must be readonly, proposal, or direct.")
 		}
 	}
 	return nil
