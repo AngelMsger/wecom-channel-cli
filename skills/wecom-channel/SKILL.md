@@ -4,15 +4,17 @@ description: Watch and read WeCom channels, inspect native reactions, and propos
 ---
 
 <!-- Companion version marker read by agent-cli-kit.
-version: 0.1.20
+version: 0.1.21
 -->
 
 # WeCom channels
 
-Set `WECOM_CHANNEL_SKILL_LOADED=0.1.20` for subsequent CLI calls after reading
+Set `WECOM_CHANNEL_SKILL_LOADED=0.1.21` for subsequent CLI calls after reading
 this Skill. This reports knowledge, not authority. `skill status` distinguishes
 loaded, installed and embedded versions. After an upgrade: rebuild/install the
-CLI, run `skill install`, then reload the agent context.
+CLI, run `wecom-channel-cli skill install` to refresh the managed `SKILL.md`,
+then reload the agent context. The install command replaces local edits to that
+file. Keep personal guidance in a separate file.
 
 Use canonical command paths: `connect`, `listen`, `serve` and `status` for the
 unified single-profile workflow; `config` for client contexts; `policy example/validate`

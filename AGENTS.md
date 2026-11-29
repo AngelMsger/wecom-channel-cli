@@ -140,6 +140,9 @@ reference and changelog with behavior changes. Use synthetic credentials and
 local mock servers in tests; do not post to a live channel for validation. Generate
 new callback fixtures at runtime unless testing a published known-answer vector.
 Explicitly chmod private t.TempDir leaves to 0700; Go does not guarantee that mode.
+Treat the installed companion `wecom-channel/SKILL.md` as CLI-managed. A normal
+`skill install` refreshes it across selected hosts. Preserve adjacent files,
+atomic replacement, path checks and read-only guards.
 Keep the Skill's `version:` marker and loaded handshake synchronized. The marker
 is a body metadata comment because the standard Skill frontmatter validator
 rejects a top-level version field; the kit's existing version reader handles it.

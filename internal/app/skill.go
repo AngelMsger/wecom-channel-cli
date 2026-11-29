@@ -33,47 +33,65 @@ func (s *appState) skillCommands() *cobra.Command {
 	g.AddCommand(&cobra.Command{Use: "show", Short: "Print the embedded Skill", Args: cobra.NoArgs, RunE: func(cmd *cobra.Command, _ []string) error { _, err := cmd.OutOrStdout().Write(data); return err }})
 	for _, verb := range []string{"status", "path", "install"} {
 		var agent, dir string
-		var project, dry, overwrite bool
+		var project, dry bool
 		c := &cobra.Command{Use: verb, Short: verb + " companion Skill for detected or selected agent hosts", Args: cobra.NoArgs}
 		c.RunE = func(cmd *cobra.Command, _ []string) error {
 			paths, err := skillPaths(agent, dir, project)
 			if err != nil {
 				return err
 			}
+			if verb == "install" && len(paths) == 0 {
+				return e.New(e.CategoryUsage, "SKILL_NO_AGENT", "No coding agent detected.").WithHint("Pass --agent or --dir to choose a Skill destination.")
+			}
+			if verb == "install" && !dry {
+				if err := s.guard("skill install"); err != nil {
+					return err
+				}
+			}
 			rows := []map[string]any{}
 			for _, path := range paths {
+				if verb == "install" {
+					if err := installSkill(path, data, dry); err != nil {
+						return err
+					}
+				}
 				observed := kit.Inspect(os.DirFS(filepath.Dir(path)), filepath.Base(path)+"/SKILL.md", version)
 				row := map[string]any{"path": path, "status": observed.Status, "version": observed.Version, "alignment": observed.Alignment}
 				if verb == "install" {
-					if !dry {
-						if err := s.guard("skill install"); err != nil {
-							return err
-						}
-					}
-					if err := installSkill(path, data, dry, overwrite); err != nil {
-						return err
-					}
 					row["dry_run"] = dry
-					row["version"] = version
-					row["status"] = "installed"
 					if dry {
 						row["status"] = "planned"
+						row["version"] = version
 					}
 				}
 				rows = append(rows, row)
 			}
 			if verb == "status" {
 				loaded := kit.Loaded(os.Getenv("WECOM_CHANNEL_SKILL_LOADED"), version)
-				return s.emit(cmd, map[string]any{"loaded": loaded.Loaded, "loaded_version": loaded.Version, "loaded_status": loaded.Status, "embedded_version": version, "installs": rows, "next_steps": []string{"wecom-channel-cli skill install", "Reload the agent context after a CLI or Skill upgrade."}})
+				anyCurrent, needsRefresh := false, false
+				for _, row := range rows {
+					anyCurrent = anyCurrent || row["alignment"] == "current"
+					needsRefresh = needsRefresh || (row["status"] == "installed" && row["alignment"] != "current")
+				}
+				steps := []string{}
+				if loaded.Status == "current" && needsRefresh || loaded.Status != "current" && !anyCurrent {
+					steps = append(steps, "wecom-channel-cli skill install")
+				}
+				if loaded.Status != "current" {
+					steps = append(steps, "Reload the agent context after a CLI or Skill upgrade.")
+				}
+				return s.emit(cmd, map[string]any{"loaded": loaded.Loaded, "loaded_version": loaded.Version, "loaded_status": loaded.Status, "embedded_version": version, "installs": rows, "next_steps": steps})
 			}
 			return s.emit(cmd, rows)
 		}
-		c.Flags().StringVar(&agent, "agent", "", "Agent ID supported by agent-cli-kit (for example codex or claude)")
+		c.Flags().StringVar(&agent, "agent", "", "Agent ID supported by agent-cli-kit (for example codex or claude-code)")
 		c.Flags().StringVar(&dir, "dir", "", "Explicit parent skills directory")
 		c.Flags().BoolVar(&project, "project", false, "Use project rather than global agent paths")
 		if verb == "install" {
 			c.Flags().BoolVar(&dry, "dry-run", false, "Preview installation without writing")
-			c.Flags().BoolVar(&overwrite, "overwrite", false, "Replace differing installed content after reviewing it")
+			c.Short = "Install or refresh the bundled wecom-channel/SKILL.md in the selected agent directories"
+			c.Flags().Bool("overwrite", false, "Compatibility flag for scripts written before v0.8.1")
+			_ = c.Flags().MarkHidden("overwrite")
 		}
 		g.AddCommand(c)
 	}
@@ -118,7 +136,7 @@ func skillPaths(agent, dir string, project bool) ([]string, error) {
 	return out, nil
 }
 
-func installSkill(path string, data []byte, dry, overwrite bool) error {
+func installSkill(path string, data []byte, dry bool) error {
 	for p := path; p != "/"; p = filepath.Dir(p) {
 		if i, err := os.Lstat(p); err == nil {
 			if i.Mode()&os.ModeSymlink != 0 || !i.IsDir() {
@@ -139,9 +157,6 @@ func installSkill(path string, data []byte, dry, overwrite bool) error {
 		}
 		if bytes.Equal(old, data) {
 			return nil
-		}
-		if !overwrite {
-			return e.New(e.CategoryConflict, "SKILL_EXISTS", "Installed Skill content differs; inspect it before using --overwrite.")
 		}
 	} else if !os.IsNotExist(err) {
 		return e.New(e.CategoryConfig, "SKILL_READ", "Cannot inspect Skill destination.")
