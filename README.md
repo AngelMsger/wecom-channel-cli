@@ -6,7 +6,7 @@
 
 An agent-facing connector for WeCom's grayscale channel APIs. It reads channel
 content, watches changes by polling or encrypted callbacks, and lets an agent
-propose text posts, replies or native emoji reactions for independent operator approval.
+propose Markdown posts and replies with images or files, and native emoji reactions for independent operator approval.
 
 **Status: [npm package 0.7.1](https://www.npmjs.com/package/@angelmsger/wecom-channel-cli/v/0.7.1), tested offline against synthetic services and
 WeCom's published cryptographic vector. Live authentication, discovery, whole-channel
@@ -376,15 +376,52 @@ or rerun the official CLI's login to obtain credentials for this connector.
 An existing CLI login does not establish channel API access. Polling watches need
 no callback reconfiguration. See the [coexistence guidance](docs/research.md#coexistence-with-an-existing-official-cli).
 
+## Send an image or inline file
+
+In a trusted operator session, upload the selected file using the same bot that
+will publish it. The following commands use a connected profile and require
+`jq`. Run the upload with `--dry-run` to inspect the filename, size and checksum
+offline. These commands are available in the source build after v0.7.1.
+
+```sh
+image_id=$(wecom-channel-cli media upload --type image --file chart.png --yes | jq -er '.data.media_id') &&
+  wecom-channel-cli post propose --key weekly-chart --text 'Weekly results' --image "$image_id"
+```
+
+The proposal enters the regular operator review queue. In a direct-write profile
+use `post create --channel NAME --key KEY --text TEXT --image MEDIA_ID --yes`.
+Both forms also work on `reply` with `--post POST_ID`. Pass one `--image` per
+image, in display order. WeCom requires Markdown content and accepts up to eight
+images. A managed channel worker can propose using a supplied media ID. Only the
+trusted operator selects local files for upload.
+
+For an inline attachment, upload with `--type file` and bind its ID to a
+placeholder. Use single quotes around Markdown with placeholders or pipe it to
+`--stdin` so the shell preserves the dollar sign.
+
+```sh
+wecom-channel-cli reply propose --post POST_ID --key report-review \
+  --text 'Review ${inline_file:report}, ${inline_mention:owner}.' \
+  --inline-file report=FILE_MEDIA_ID --mention owner=USERID
+```
+
+Use `member list` to discover a member ID. To notify everyone, supply both
+`--mention-all` and `${inline_mention_all}`. Set `--feedback-id ID` to associate
+subsequent feedback callbacks with the message. Temporary media expires after
+three days. Replacing an expired media ID changes the proposal and requires a
+new key and review. Upgrade the broker and operator CLI together before using
+these flags. The upload and publication flow has been tested with synthetic HTTP
+responses.
+
 ## Scope and verification
 
 Implemented: bounded channel/thread watches, channel/member discovery, post/reply reads, scoped search,
 encrypted URL verification and event intake, exact sender/channel allowlists,
-bounded inbox reads, text/Markdown proposals, independent approvals and durable
+bounded inbox reads, Markdown and media proposals, independent approvals and durable
 uncertain-write recovery, and native reaction add/remove/read operations. Tests
 exercise the CLI process and both socket roles. Live native reactions remain unverified.
 
-Not implemented: media upload/download, content edits/deletes,
+Not implemented: media downloads, content edits/deletes,
 forwarded chat-record expansion, bot reconfiguration, channel long connections,
 automatic model execution, or a sandbox for an arbitrary agent runtime. Limits
 and rationale are in [the design](docs/technical-design.md). The CLI is not a

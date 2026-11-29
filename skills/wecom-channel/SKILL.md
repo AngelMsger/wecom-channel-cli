@@ -1,15 +1,15 @@
 ---
 name: wecom-channel
-description: Watch and read WeCom channels, inspect native reactions, and propose text or emoji actions for operator approval through wecom-channel-cli. Use for WeCom channel work; ordinary chats and calendar operations belong to their existing tools.
+description: Watch and read WeCom channels, inspect native reactions, and propose Markdown posts, replies, media references or emoji actions for operator approval through wecom-channel-cli. Use for WeCom channel work; ordinary chats and calendar operations belong to their existing tools.
 ---
 
 <!-- Companion version marker read by agent-cli-kit.
-version: 0.1.19
+version: 0.1.20
 -->
 
 # WeCom channels
 
-Set `WECOM_CHANNEL_SKILL_LOADED=0.1.19` for subsequent CLI calls after reading
+Set `WECOM_CHANNEL_SKILL_LOADED=0.1.20` for subsequent CLI calls after reading
 this Skill. This reports knowledge, not authority. `skill status` distinguishes
 loaded, installed and embedded versions. After an upgrade: rebuild/install the
 CLI, run `skill install`, then reload the agent context.
@@ -311,11 +311,38 @@ report `failure.phase` and `failure.upstream_errcode` when available.
 `business_request` or missing evidence leaves the remote outcome unconfirmed.
 Keep the original proposal for operator reconciliation through `proposal resolve`.
 
+## Publishing images, files and mentions
+
+For an explicitly authorized file transfer, a trusted operator runs
+`media upload --type image --file PATH --yes` with the sending bot's profile
+(or `--bot-id ID` with operator credentials). Use `--type file` for inline files.
+Read `data.media_id` from the receipt. A dry run shows local upload metadata
+without contacting WeCom. For stdin supply `--file - --name FILENAME`. The bot
+owns the temporary asset for three days. A timeout at finish can leave an asset
+upstream. Uploading alone publishes no channel content.
+
+Use `post propose --key KEY --text TEXT --image MEDIA_ID` or the same flags on
+`reply propose --post POST_ID`. Add one `--image` per image, in order. A managed
+worker uses IDs supplied for this bot and purpose. Keep credentials and host
+paths with the operator. A trusted direct-write profile accepts the same
+content flags on `post/reply create`. Review the exact target, text, ordered
+media IDs, member IDs and any everyone notification. Match opaque media IDs to
+known upload receipts before approving.
+
+Bind `${inline_file:NAME}` with `--inline-file NAME=FILE_MEDIA_ID` and
+`${inline_mention:NAME}` with `--mention NAME=USERID` from `member list`.
+Preserve placeholders using stdin or single quotes. To notify everyone, the
+intent must include both `--mention-all` and `${inline_mention_all}`.
+WeCom accepts up to eight entries per list. With `--feedback-id ID`,
+`event get` can correlate a feedback callback via `data.feedback_id`.
+
 ## Limits and deployment
 
-This version supports text/Markdown and native reaction proposals, plus attachment metadata.
-It neither downloads media nor exposes signed download URLs/cookies, uploads
-files, changes bot connection mode, or supports channel long connections.
+Channel sends accept image and file media IDs. The upload API also accepts AMR
+voice and MP4 video for other bot uses. Channel reads expose attachment metadata
+and mention mappings. Signed download credentials stay private. The connector
+uses HTTPS with optional URL callbacks; connection-mode changes belong to the
+operator.
 The operator's deployment guide must be followed: separate OS identities,
 private broker state and credentials, and an agent sandbox without host secrets
 or unrestricted host filesystem/network tools. A warning is not a sandbox.

@@ -36,6 +36,10 @@ type recordingClient struct {
 	writes []WriteRequest
 }
 
+func (*recordingClient) UploadMedia(context.Context, *MediaUpload) (MediaResult, error) {
+	panic("unexpected upload")
+}
+
 func (r *recordingClient) Read(_ context.Context, q Query) (Page, error) {
 	r.reads = append(r.reads, q)
 	return Page{Next: "canned", HasMore: true}, errCannedRead
@@ -52,6 +56,10 @@ func (r *recordingClient) Send(_ context.Context, w WriteRequest) (SendResult, e
 func TestReadOnlyBlocksEveryWrite(t *testing.T) {
 	ctx := context.Background()
 	cases := map[string]func(Client) error{
+		"UploadMedia": func(c Client) error {
+			_, err := c.UploadMedia(ctx, nil)
+			return err
+		},
 		"Send": func(c Client) error {
 			_, err := c.Send(ctx, WriteRequest{Kind: "post", Channel: "c", Content: "text", Key: "k"})
 			return err

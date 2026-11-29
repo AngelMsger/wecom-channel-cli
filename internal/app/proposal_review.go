@@ -97,6 +97,7 @@ func listAllProposals(ctx context.Context, socket string, base broker.Request) (
 // operators to omit the redundant --digest (since proposal ID == digest) and
 // optionally pass a unique 8+ hex character prefix on the operator socket.
 func (s *appState) callProposalAction(cmd *cobra.Command, r broker.Request) error {
+	r.ReviewedContent = r.Operation == "approval.approve"
 	skillDriftNotice(cmd)
 	if !r.DryRun && strings.HasPrefix(r.Operation, "approval.") && r.Operation != "approval.list" {
 		if err := s.guard(r.Operation); err != nil {
@@ -409,6 +410,21 @@ func (s *appState) proposalReviewCommand(runtime profileRuntime) *cobra.Command 
 				if p.Request.Kind == "reaction" {
 					fmt.Fprintf(errOut, "Action:  %s emoji_type=%d\n", sanitizeTerminalText(p.Request.Action), p.Request.EmojiType)
 				} else {
+					for _, image := range p.Request.Images {
+						fmt.Fprintf(errOut, "Image media_id: %s\n", sanitizeTerminalText(image.MediaID))
+					}
+					for _, f := range p.Request.Files {
+						fmt.Fprintf(errOut, "File %s: %s\n", sanitizeTerminalText(f.Placeholder), sanitizeTerminalText(f.MediaID))
+					}
+					for _, m := range p.Request.Mentions {
+						fmt.Fprintf(errOut, "Mention %s: %s\n", sanitizeTerminalText(m.Placeholder), sanitizeTerminalText(m.Member.UserID))
+					}
+					if p.Request.MentionAll {
+						fmt.Fprintln(errOut, "Notify all channel members")
+					}
+					if p.Request.FeedbackID != "" {
+						fmt.Fprintf(errOut, "Feedback ID: %s\n", sanitizeTerminalText(p.Request.FeedbackID))
+					}
 					fmt.Fprintf(errOut, "Content (%d bytes, untrusted):\n---\n%s\n---\n", len(p.Request.Content), sanitizeTerminalText(p.Request.Content))
 				}
 
@@ -454,13 +470,14 @@ func (s *appState) proposalReviewCommand(runtime profileRuntime) *cobra.Command 
 				}
 				ctx, cancel := context.WithTimeout(cmd.Context(), s.timeout)
 				resp, callErr := broker.Call(ctx, item.target.socket, broker.Request{
-					Context:   item.target.context,
-					Bot:       item.target.bot,
-					Channel:   item.target.channelID,
-					Operation: op,
-					ID:        p.ID,
-					Digest:    p.Digest,
-					Yes:       true,
+					Context:         item.target.context,
+					Bot:             item.target.bot,
+					Channel:         item.target.channelID,
+					Operation:       op,
+					ReviewedContent: action == "approve",
+					ID:              p.ID,
+					Digest:          p.Digest,
+					Yes:             true,
 				})
 				cancel()
 				if callErr != nil {

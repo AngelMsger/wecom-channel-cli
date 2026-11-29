@@ -60,16 +60,21 @@ type Query struct {
 }
 
 type WriteRequest struct {
-	Kind        string `json:"kind"`
-	Channel     string `json:"channel_id"`
-	Post        string `json:"post_id,omitempty"`
-	ParentReply string `json:"parent_reply_id,omitempty"`
-	Event       string `json:"event_id,omitempty"`
-	Content     string `json:"content,omitempty"`
-	Key         string `json:"key"`
-	Reply       string `json:"reply_id,omitempty"`
-	EmojiType   int    `json:"emoji_type,omitempty"`
-	Action      string `json:"action,omitempty"`
+	Kind        string          `json:"kind"`
+	Channel     string          `json:"channel_id"`
+	Post        string          `json:"post_id,omitempty"`
+	ParentReply string          `json:"parent_reply_id,omitempty"`
+	Event       string          `json:"event_id,omitempty"`
+	Content     string          `json:"content,omitempty"`
+	Key         string          `json:"key"`
+	Reply       string          `json:"reply_id,omitempty"`
+	EmojiType   int             `json:"emoji_type,omitempty"`
+	Action      string          `json:"action,omitempty"`
+	Images      []MediaRef      `json:"image_list,omitempty"`
+	Files       []InlineFile    `json:"inline_file_list,omitempty"`
+	Mentions    []InlineMention `json:"inline_mention_list,omitempty"`
+	MentionAll  bool            `json:"mention_all,omitempty"`
+	FeedbackID  string          `json:"feedback_id,omitempty"`
 }
 
 type Plan struct {
@@ -100,11 +105,12 @@ type Reader interface {
 	Read(context.Context, Query) (Page, error)
 }
 
-// Writer is the part of Client that changes channel content: posts, replies
-// and native reactions (BuildWrite). The read-only wrapper (NewReadOnly) blocks
+// Writer covers temporary uploads and channel mutations (BuildWrite).
+// The read-only wrapper (NewReadOnly) blocks
 // each method explicitly, so adding one here without its blocking override
 // fails compilation.
 type Writer interface {
+	UploadMedia(context.Context, *MediaUpload) (MediaResult, error)
 	Send(context.Context, WriteRequest) (SendResult, error)
 }
 
@@ -123,13 +129,15 @@ func BuildWrite(r WriteRequest) (Plan, error) {
 	if !Identifier(r.Channel, 128) || !Identifier(r.Key, 128) || !utf8.ValidString(r.Content) || len(r.Content) == 0 || len(r.Content) > 20480 {
 		return Plan{}, e.New(e.CategoryUsage, "BAD_WRITE", "A channel, idempotency key, and 1–20480 UTF-8 bytes of content are required.")
 	}
-	// Text writes have no media or mention resolver.
-	if strings.Contains(r.Content, "${inline_") || strings.IndexFunc(r.Content, func(c rune) bool {
+	if strings.IndexFunc(r.Content, func(c rune) bool {
 		return (unicode.IsControl(c) && c != '\n' && c != '\t') || c == '\u061c' || c == '\u200e' || c == '\u200f' || c >= '\u202a' && c <= '\u202e' || c >= '\u2066' && c <= '\u2069'
 	}) >= 0 {
-		return Plan{}, e.New(e.CategoryUsage, "UNSUPPORTED_CONTENT", "Control characters, bidirectional overrides and inline media/mention placeholders are not supported.")
+		return Plan{}, e.New(e.CategoryUsage, "UNSUPPORTED_CONTENT", "Content contains a control character or bidirectional override.")
 	}
 	body := map[string]any{"topic_id": r.Channel, "content": r.Content}
+	if err := r.addContentFields(body); err != nil {
+		return Plan{}, err
+	}
 	switch r.Kind {
 	case "post":
 		if r.Post != "" || r.ParentReply != "" || r.Event != "" {
@@ -170,4 +178,8 @@ func NewReadOnly(c Client) Client { return &readOnly{c} }
 
 func (*readOnly) Send(context.Context, WriteRequest) (SendResult, error) {
 	return SendResult{}, PhasePrepare.failed(e.New(e.CategoryPermission, "READONLY_BLOCKED", "The broker is read-only.").WithHint("Only the operator can change the broker's read-only policy."), nil)
+}
+
+func (*readOnly) UploadMedia(context.Context, *MediaUpload) (MediaResult, error) {
+	return MediaResult{}, e.New(e.CategoryPermission, "READONLY_BLOCKED", "The broker is read-only.")
 }

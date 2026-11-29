@@ -15,6 +15,10 @@ import (
 	"github.com/angelmsger/wecom-channel-cli/pkg/safejson"
 )
 
+// An older interactive reviewer displays only the Markdown. The header lets
+// newer brokers protect rich proposals while older brokers still accept text approvals.
+const reviewVersionHeader = "Wecom-Channel-Review-Version"
+
 func urlQuery(r *http.Request) (url.Values, error) { return url.ParseQuery(r.URL.RawQuery) }
 
 // Call never sends credentials or performs arbitrary network requests.
@@ -36,6 +40,9 @@ func Call(ctx context.Context, socket string, req Request) (Response, error) {
 		return Response{}, e.New(e.CategoryInternal, "BAD_REQUEST", "Cannot construct broker request.")
 	}
 	r.Header.Set("Content-Type", "application/json")
+	if req.ReviewedContent && req.Operation == "approval.approve" {
+		r.Header.Set(reviewVersionHeader, "2")
+	}
 	resp, err := c.Do(r)
 	if err != nil {
 		return Response{}, e.New(e.CategoryNetwork, "BROKER_UNREACHABLE", "The broker did not return a response. For a proposal, reuse the same key; for approval, inspect proposal get before any further action.")

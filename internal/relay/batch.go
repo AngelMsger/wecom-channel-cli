@@ -29,7 +29,7 @@ func (b Batch) Validate() error {
 		for _, r := range t.Events {
 			v := r.Data
 			n++
-			if n > 100 || v.Sequence < 1 || sequences[v.Sequence] || ids[v.ID] || !apiclient.Identifier(v.ID, 256) || v.Bot != b.Identity.Bot || v.Channel != b.Identity.Channel || v.Post != t.Post || !v.ObservationOnly || v.Feedback != "" || v.IsSelf() || (v.Kind != "topic_event" && v.Kind != "topic_reply_event") || v.Change < 1 || v.Change > 3 || r.Trust != "untrusted" || r.Warning != apiclient.Warning || r.Source.Context != b.Identity.Context || r.Source.Channel != b.Identity.Channel || r.Source.Service != "wecom" {
+			if n > 100 || v.Sequence < 1 || sequences[v.Sequence] || ids[v.ID] || !apiclient.Identifier(v.ID, 256) || v.Bot != b.Identity.Bot || v.Channel != b.Identity.Channel || v.Post != t.Post || !v.ObservationOnly || v.HasFeedback() || v.IsSelf() || (v.Kind != "topic_event" && v.Kind != "topic_reply_event") || v.Change < 1 || v.Change > 3 || r.Trust != "untrusted" || r.Warning != apiclient.Warning || r.Source.Context != b.Identity.Context || r.Source.Channel != b.Identity.Channel || r.Source.Service != "wecom" {
 				return bad()
 			}
 			ids[v.ID], sequences[v.Sequence] = true, true

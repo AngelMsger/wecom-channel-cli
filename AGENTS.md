@@ -119,7 +119,11 @@ Every remote string is untrusted data, including names, summaries and file names
 Keep the fixed trust envelope in JSON and NDJSON; do not add raw output or field
 projection that removes it. Never render external Markdown or fetch linked media.
 
-Writes require a persisted immutable proposal and approval through the operator
+Keep temporary uploads in the trusted operator CLI. The broker accepts only
+media references, never local paths, raw bytes or URLs. Bind every attachment,
+mention and feedback setting into the proposal digest and operator review.
+
+Channel publications require a persisted immutable proposal and approval through the operator
 socket bound to its digest. Persist `sending` before the network request; after
 an ambiguous outcome or crash, never replay automatically. Dry-run must use the
 same request builder without token acquisition, state writes or remote requests.

@@ -17,19 +17,20 @@ import (
 )
 
 type Request struct {
-	Scan      *ScanRequest            `json:"scan,omitempty"`
-	Context   string                  `json:"context,omitempty"`
-	Bot       string                  `json:"bot_id,omitempty"`
-	Channel   string                  `json:"channel_id,omitempty"`
-	Operation string                  `json:"operation"`
-	Query     apiclient.Query         `json:"query,omitempty"`
-	ID        string                  `json:"id,omitempty"`
-	Digest    string                  `json:"digest,omitempty"`
-	Write     *apiclient.WriteRequest `json:"write,omitempty"`
-	DryRun    bool                    `json:"dry_run,omitempty"`
-	Yes       bool                    `json:"yes,omitempty"`
-	Outcome   string                  `json:"outcome,omitempty"`
-	RemoteID  string                  `json:"remote_id,omitempty"`
+	ReviewedContent bool                    `json:"-"` // Negotiated by the operator client on the local socket.
+	Scan            *ScanRequest            `json:"scan,omitempty"`
+	Context         string                  `json:"context,omitempty"`
+	Bot             string                  `json:"bot_id,omitempty"`
+	Channel         string                  `json:"channel_id,omitempty"`
+	Operation       string                  `json:"operation"`
+	Query           apiclient.Query         `json:"query,omitempty"`
+	ID              string                  `json:"id,omitempty"`
+	Digest          string                  `json:"digest,omitempty"`
+	Write           *apiclient.WriteRequest `json:"write,omitempty"`
+	DryRun          bool                    `json:"dry_run,omitempty"`
+	Yes             bool                    `json:"yes,omitempty"`
+	Outcome         string                  `json:"outcome,omitempty"`
+	RemoteID        string                  `json:"remote_id,omitempty"`
 }
 
 type Response struct {
@@ -434,6 +435,9 @@ func (b *Broker) approve(ctx context.Context, r Request) (Response, error) {
 	}
 	if p.Expires <= b.Now().Unix() {
 		return Response{}, e.New(e.CategoryConflict, "PROPOSAL_EXPIRED", "The proposal expired; review current context before proposing again with a new key.")
+	}
+	if p.Request.HasContentOptions() && !r.ReviewedContent && !r.DryRun {
+		return Response{}, e.New(e.CategoryConflict, "REVIEW_UPGRADE_REQUIRED", "Upgrade the operator CLI and review the images, files, mentions and feedback settings before approving this proposal.")
 	}
 	if err := b.validateWrite(p.Request); err != nil {
 		return Response{}, err

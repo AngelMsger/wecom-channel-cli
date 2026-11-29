@@ -20,7 +20,9 @@ import (
 	"github.com/angelmsger/wecom-channel-cli/pkg/callback"
 )
 
-type noWatchNetwork struct{}
+type noWatchNetwork struct {
+	noUploads
+}
 
 func (noWatchNetwork) Read(context.Context, apiclient.Query) (apiclient.Page, error) {
 	panic("watch attempted remote content retrieval")
@@ -99,7 +101,7 @@ func TestCLIProcessWatch(t *testing.T) {
 		bounded, stop := context.WithTimeout(context.Background(), 5*time.Second)
 		defer stop()
 		cmd := exec.CommandContext(bounded, binary, args...)
-		cmd.Env = []string{"WECOM_CHANNEL_SOCKET=" + cfg.AgentSocket, "WECOM_CHANNEL_SKILL_LOADED=0.1.19"}
+		cmd.Env = []string{"WECOM_CHANNEL_SOCKET=" + cfg.AgentSocket, "WECOM_CHANNEL_SKILL_LOADED=0.1.20"}
 		var out, stderr bytes.Buffer
 		cmd.Stdout = &out
 		cmd.Stderr = &stderr
@@ -151,7 +153,7 @@ func TestCLIProcessWatch(t *testing.T) {
 	bounded, stop := context.WithTimeout(context.Background(), 5*time.Second)
 	defer stop()
 	process := exec.CommandContext(bounded, binary, "event", "watch", "--whole-channel", "--duration", "1m")
-	process.Env = []string{"WECOM_CHANNEL_SOCKET=" + cfg.AgentSocket, "WECOM_CHANNEL_SKILL_LOADED=0.1.19"}
+	process.Env = []string{"WECOM_CHANNEL_SOCKET=" + cfg.AgentSocket, "WECOM_CHANNEL_SKILL_LOADED=0.1.20"}
 	pipe, err := process.StderrPipe()
 	if err != nil {
 		t.Fatal(err)

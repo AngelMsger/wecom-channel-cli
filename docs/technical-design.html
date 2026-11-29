@@ -317,7 +317,17 @@ uncertain state can be approved again. There is no automatic retry. Expiry and
 policy mismatch prevent pending approval without rewriting historical evidence.</p>
 <p>The shared <code>BuildWrite</code> validates the exact JSON body for both previews and
 execution. A proposal binds bot, operator-policy digest, operation, channel,
-post/parent reply, triggering event, exact content and caller idempotency key.</p>
+post/parent reply, triggering event, exact content and caller idempotency key.
+Ordered image IDs, inline file and member bindings, everyone notification and
+feedback ID also enter that digest. Optional fields omit empty values to retain
+the digest of existing plain-text requests. The operator CLI displays all
+content fields and signals review format 2 on approval. Brokers require that
+format for rich proposals because earlier interactive reviewers hide attachments.</p>
+<p><code>media upload</code> runs once in the trusted operator client. It snapshots one
+size-limited regular file or explicit stdin stream, computes the protocol MD5,
+then sends init, ordered JSON chunks and finish. The client returns the temporary
+ID only upon validated completion. The broker accepts references in the existing
+write flow and has no upload operation on either socket.</p>
 <p>Native reactions share this state machine. <code>reaction propose</code> binds an exact
 post or reply, numeric native type and explicit add/remove action; <code>BuildWrite</code>
 maps it to <code>topic/post_emoji</code> with no text body. <code>allow_reactions</code> is independent
@@ -407,7 +417,7 @@ Unit tests check the wrapper's blocked-write and delegated-read tables
 against both method sets, and that a read-only broker installs the wrapper.</li>
 </ul>
 <h2 id="family-applicability">Family applicability</h2>
-<p>All seven maintained siblings were inspected before implementation. The common
+<p>The original connector review covered seven maintained siblings. The common
 reference points were <code>internal/app/root.go</code>, <code>internal/app/skill.go</code>,
 <code>internal/auth</code>, <code>pkg/transport/http.go</code>, and each available read-only decorator.
 WeCom Calendar's local <code>meta</code> write gate was checked separately.</p>
@@ -427,8 +437,8 @@ WeCom Calendar's local <code>meta</code> write gate was checked separately.</p>
 </tr>
 <tr>
 <td>Confluence CLI</td>
-<td>Same shared skeleton and write gates</td>
-<td>Existing service CLI; channel broker is outside scope. No changes</td>
+<td>Attachment input via <code>--file PATH</code> or <code>--file - --name NAME</code></td>
+<td>Confluence uses page attachments and multipart HTTP. Channel media uses a temporary bot asset and JSON chunks</td>
 </tr>
 <tr>
 <td>Jenkins CLI</td>
@@ -454,6 +464,11 @@ WeCom Calendar's local <code>meta</code> write gate was checked separately.</p>
 <td>WeCom Calendar CLI</td>
 <td>Kit baseline plus domain-specific private local store</td>
 <td>CalDAV identity and calendar-only reads remain separate. No changes</td>
+</tr>
+<tr>
+<td>WeCom Chat CLI</td>
+<td>Bot messaging through a separate conversation bridge</td>
+<td>Its chat protocol and credentials are independent of channel HTTP media and send requests</td>
 </tr>
 <tr>
 <td>Agent CLI Kit</td>

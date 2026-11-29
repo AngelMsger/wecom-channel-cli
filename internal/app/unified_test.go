@@ -286,6 +286,8 @@ func TestConnectRealHTTPClientDecodingAndSelection(t *testing.T) {
 }
 
 type scriptPollAPI struct {
+	noUploads
+
 	mu        sync.Mutex
 	calls     int
 	failN     int

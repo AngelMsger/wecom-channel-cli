@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Add operator `media upload` and image, inline file, member/everyone mention and feedback options for `post/reply propose` and `create`. Show every attachment and notification during proposal review.
+- Expose member mention mappings on content reads and feedback IDs and reason codes on feedback events. Update the companion Skill to 0.1.20.
+
 ## [0.7.1] - 2026-11-29
 
 - Pin agent-cli-kit v0.9.1. A standalone checkout can locate the shared CLI contract in the pinned module and the workspace rules in a sibling hub.

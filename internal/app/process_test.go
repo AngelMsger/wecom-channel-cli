@@ -19,6 +19,8 @@ import (
 )
 
 type processAPI struct {
+	noUploads
+
 	sends   atomic.Int32
 	reacted atomic.Bool
 }
@@ -118,7 +120,7 @@ func TestCLIProcess(t *testing.T) {
 	runBinary := func(socket string, stdin string, args ...string) (string, string, int) {
 		t.Helper()
 		cmd := exec.Command(binary, args...)
-		cmd.Env = []string{"WECOM_CHANNEL_SOCKET=" + socket, "WECOM_CHANNEL_SKILL_LOADED=0.1.19", "WECOM_CHANNEL_BOT_ID=test-bot", "WECOM_CHANNEL_BOT_SECRET=synthetic-secret"}
+		cmd.Env = []string{"WECOM_CHANNEL_SOCKET=" + socket, "WECOM_CHANNEL_SKILL_LOADED=0.1.20", "WECOM_CHANNEL_BOT_ID=test-bot", "WECOM_CHANNEL_BOT_SECRET=synthetic-secret"}
 		cmd.Stdin = strings.NewReader(stdin)
 		var out, stderr bytes.Buffer
 		cmd.Stdout = &out
@@ -249,4 +251,10 @@ func TestCLIProcess(t *testing.T) {
 			t.Fatal(out, stderr, code)
 		}
 	}
+}
+
+type noUploads struct{}
+
+func (noUploads) UploadMedia(context.Context, *apiclient.MediaUpload) (apiclient.MediaResult, error) {
+	panic("unexpected media upload")
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"io"
 	"path/filepath"
 	"strings"
 
@@ -92,8 +91,8 @@ func resolveProfileChannel(p config.Profile, saved []config.ClientContext, curre
 
 func (s *appState) directTextCommand(kind string, runtime profileRuntime) *cobra.Command {
 	w := apiclient.WriteRequest{Kind: kind}
-	var channelSel, text, dataDir string
-	var stdin, yes, dry, strictFS bool
+	var channelSel, dataDir string
+	var yes, dry, strictFS bool
 	short := "Operator-only: publish a " + kind + " directly when profile.yaml enables write_mode=direct"
 	example := "  wecom-channel-cli post create --channel Engineering --key doc-2026-11-11 --stdin --yes < notes.md\n" +
 		"  wecom-channel-cli post create --channel Engineering --text \"Status update\" --dry-run"
@@ -112,20 +111,13 @@ func (s *appState) directTextCommand(kind string, runtime profileRuntime) *cobra
 			"Still records every send in the channel's durable proposal ledger (sending -> sent/uncertain)\n" +
 			"for idempotency and crash reconciliation.",
 		Example: example,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if stdin == cmd.Flags().Changed("text") {
-				return e.New(e.CategoryUsage, "CONTENT_REQUIRED", "Choose exactly one of --text or --stdin.")
-			}
-			if stdin {
-				b, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 20481))
-				if err != nil || len(b) > 20480 {
-					return e.New(e.CategoryUsage, "CONTENT_LIMIT", "Content exceeds 20480 bytes or cannot be read.")
-				}
-				text = string(b)
-			}
-			w.Content = text
-			return s.runDirectWrite(cmd, runtime, w, channelSel, dataDir, yes, dry, strictFS)
-		},
+	}
+	message := bindMessageFlags(cmd, &w)
+	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
+		if err := message.apply(cmd, &w); err != nil {
+			return err
+		}
+		return s.runDirectWrite(cmd, runtime, w, channelSel, dataDir, yes, dry, strictFS)
 	}
 	cmd.Flags().StringVar(&channelSel, "channel", "", "Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)")
 	if kind == "reply" {
@@ -134,8 +126,6 @@ func (s *appState) directTextCommand(kind string, runtime profileRuntime) *cobra
 		cmd.Flags().StringVar(&w.Event, "event", "", "Optional authenticated mention event ID")
 	}
 	cmd.Flags().StringVar(&w.Key, "key", "", "Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)")
-	cmd.Flags().StringVar(&text, "text", "", "Exact text to publish; use --stdin to avoid shell quoting and argv exposure")
-	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read exact content from stdin")
 	cmd.Flags().BoolVar(&yes, "yes", false, "Confirm direct publication to WeCom")
 	cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview the exact request plan without writing state or sending")
 	cmd.Flags().StringVar(&dataDir, "data-dir", "", "Optional private data directory override")

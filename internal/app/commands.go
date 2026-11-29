@@ -1,7 +1,6 @@
 package app
 
 import (
-	"io"
 	"time"
 
 	"github.com/angelmsger/agent-cli-kit/output"
@@ -162,21 +161,13 @@ func (s *appState) eventCommands() *cobra.Command {
 
 func (s *appState) proposeCommand(kind string) *cobra.Command {
 	w := apiclient.WriteRequest{Kind: kind}
-	var text string
-	var stdin, dry bool
+	var dry bool
 	cmd := &cobra.Command{Use: "propose", Short: "Create an immutable proposal for operator review; does not send to WeCom", Args: cobra.NoArgs}
+	message := bindMessageFlags(cmd, &w)
 	cmd.RunE = func(cmd *cobra.Command, _ []string) error {
-		if stdin == cmd.Flags().Changed("text") {
-			return e.New(e.CategoryUsage, "CONTENT_REQUIRED", "Choose exactly one of --text or --stdin.")
+		if err := message.apply(cmd, &w); err != nil {
+			return err
 		}
-		if stdin {
-			b, err := io.ReadAll(io.LimitReader(cmd.InOrStdin(), 20481))
-			if err != nil || len(b) > 20480 {
-				return e.New(e.CategoryUsage, "CONTENT_LIMIT", "Content exceeds 20480 bytes or cannot be read.")
-			}
-			text = string(b)
-		}
-		w.Content = text
 		return s.call(cmd, broker.Request{Operation: "proposal.create", Write: &w, DryRun: dry})
 	}
 	cmd.Flags().StringVar(&w.Channel, "channel", "", "Exact channel ID")
@@ -186,8 +177,6 @@ func (s *appState) proposeCommand(kind string) *cobra.Command {
 		cmd.Flags().StringVar(&w.Event, "event", "", "Authenticated mention event ID (required unless read_all is permitted)")
 	}
 	cmd.Flags().StringVar(&w.Key, "key", "", "Stable caller-chosen idempotency key; reuse it after a transport failure")
-	cmd.Flags().StringVar(&text, "text", "", "Exact text to propose; use --stdin to avoid shell quoting and argv exposure")
-	cmd.Flags().BoolVar(&stdin, "stdin", false, "Read the exact content from stdin; no file is opened by the broker")
 	cmd.Flags().BoolVar(&dry, "dry-run", false, "Preview the exact proposal without storing or sending it")
 	return cmd
 }

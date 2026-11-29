@@ -338,6 +338,17 @@ policy mismatch prevent pending approval without rewriting historical evidence.
 The shared `BuildWrite` validates the exact JSON body for both previews and
 execution. A proposal binds bot, operator-policy digest, operation, channel,
 post/parent reply, triggering event, exact content and caller idempotency key.
+Ordered image IDs, inline file and member bindings, everyone notification and
+feedback ID also enter that digest. Optional fields omit empty values to retain
+the digest of existing plain-text requests. The operator CLI displays all
+content fields and signals review format 2 on approval. Brokers require that
+format for rich proposals because earlier interactive reviewers hide attachments.
+
+`media upload` runs once in the trusted operator client. It snapshots one
+size-limited regular file or explicit stdin stream, computes the protocol MD5,
+then sends init, ordered JSON chunks and finish. The client returns the temporary
+ID only upon validated completion. The broker accepts references in the existing
+write flow and has no upload operation on either socket.
 
 Native reactions share this state machine. `reaction propose` binds an exact
 post or reply, numeric native type and explicit add/remove action; `BuildWrite`
@@ -418,7 +429,7 @@ and cross-ledger exactly-once delivery are not claimed.
 
 ## Family applicability
 
-All seven maintained siblings were inspected before implementation. The common
+The original connector review covered seven maintained siblings. The common
 reference points were `internal/app/root.go`, `internal/app/skill.go`,
 `internal/auth`, `pkg/transport/http.go`, and each available read-only decorator.
 WeCom Calendar's local `meta` write gate was checked separately.
@@ -426,12 +437,13 @@ WeCom Calendar's local `meta` write gate was checked separately.
 | Sibling | Applicable shared pattern | Channel-specific difference / change |
 | --- | --- | --- |
 | Bitbucket CLI | Kit errors/output/transport, command groups, read-only decorator, dry runs | Existing service CLI; no channel intake or separate operator broker. No changes |
-| Confluence CLI | Same shared skeleton and write gates | Existing service CLI; channel broker is outside scope. No changes |
+| Confluence CLI | Attachment input via `--file PATH` or `--file - --name NAME` | Confluence uses page attachments and multipart HTTP. Channel media uses a temporary bot asset and JSON chunks |
 | Jenkins CLI | Kit transport and server-side write decorator | Build operations remain under its existing contract. No changes |
 | Jira CLI | Kit errors/config/auth/output and read-only decorator | Issue workflow is not a channel event gateway. No changes |
 | OpenObserve CLI | Kit transport/output and read-only client surface | Read-oriented telemetry domain. No changes |
 | Prometheus CLI | Kit pagination and guarded admin writes | Metric/admin domain. No changes |
 | WeCom Calendar CLI | Kit baseline plus domain-specific private local store | CalDAV identity and calendar-only reads remain separate. No changes |
+| WeCom Chat CLI | Bot messaging through a separate conversation bridge | Its chat protocol and credentials are independent of channel HTTP media and send requests |
 | Agent CLI Kit | Reuse the published release pinned in `go.mod` for config, errors, output, transport, flags and Skill metadata | No business-product code or new shared abstraction added |
 
 For polling, Jenkins `internal/app/build_log.go` and OpenObserve

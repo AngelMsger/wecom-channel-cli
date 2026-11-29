@@ -52,6 +52,7 @@ func (b *Broker) Handler(admin bool) http.Handler {
 			writeError(w, e.New(e.CategoryUsage, "BAD_REQUEST", "Invalid, oversized, ambiguous or unsupported request fields."))
 			return
 		}
+		req.ReviewedContent = admin && r.Header.Get(reviewVersionHeader) == "2"
 		ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 		defer cancel()
 		out, err := b.Handle(ctx, req, admin)
