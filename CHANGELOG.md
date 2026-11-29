@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.7.1] - 2026-11-29
+
+- Pin agent-cli-kit v0.9.1. A standalone checkout can locate the shared CLI contract in the pinned module and the workspace rules in a sibling hub.
+
 ## [0.7.0] — 2026-11-29
 
 ### Added
@@ -301,7 +305,9 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.1...HEAD
+[0.7.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.0...v0.7.1
+[0.7.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.4.4...v0.5.0
