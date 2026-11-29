@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-29
+
 - Add operator `media upload` and image, inline file, member/everyone mention and feedback options for `post/reply propose` and `create`. Show every attachment and notification during proposal review.
 - Expose member mention mappings on content reads and feedback IDs and reason codes on feedback events. Update the companion Skill to 0.1.20.
 
@@ -308,7 +310,8 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.1...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.0...v0.6.1

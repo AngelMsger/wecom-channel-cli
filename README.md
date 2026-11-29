@@ -8,12 +8,12 @@ An agent-facing connector for WeCom's grayscale channel APIs. It reads channel
 content, watches changes by polling or encrypted callbacks, and lets an agent
 propose Markdown posts and replies with images or files, and native emoji reactions for independent operator approval.
 
-**Status: [npm package 0.7.1](https://www.npmjs.com/package/@angelmsger/wecom-channel-cli/v/0.7.1), tested offline against synthetic services and
+**Status: [npm package 0.8.0](https://www.npmjs.com/package/@angelmsger/wecom-channel-cli/v/0.8.0), tested offline against synthetic services and
 WeCom's published cryptographic vector. Live authentication, discovery, whole-channel
 and thread polling, filtering and checkpoint resume passed in one test tenant.
 Distinct-user isolation passed in a synthetic Linux container; actual production
 deployment and live sending remain unverified.** Linux and macOS are supported.
-Download native binaries from the [GitHub release](https://github.com/AngelMsger/wecom-channel-cli/releases/tag/v0.7.1).
+Download native binaries from the [GitHub release](https://github.com/AngelMsger/wecom-channel-cli/releases/tag/v0.8.0).
 
 The CLI is a client of a small credential-holding broker. The agent gets a Unix
 socket for bounded reads and proposals. A separate private socket approves the
@@ -27,7 +27,7 @@ Read the [security and deployment guide](docs/security.md) before connecting a b
 With Node.js 20 or newer, run this in a trusted operator setup session:
 
 ```sh
-npm install -g @angelmsger/wecom-channel-cli@0.7.1
+npm install -g @angelmsger/wecom-channel-cli@0.8.0
 wecom-channel-cli version
 wecom-channel-cli auth guide
 ```
@@ -381,7 +381,7 @@ no callback reconfiguration. See the [coexistence guidance](docs/research.md#coe
 In a trusted operator session, upload the selected file using the same bot that
 will publish it. The following commands use a connected profile and require
 `jq`. Run the upload with `--dry-run` to inspect the filename, size and checksum
-offline. These commands are available in the source build after v0.7.1.
+offline.
 
 ```sh
 image_id=$(wecom-channel-cli media upload --type image --file chart.png --yes | jq -er '.data.media_id') &&
