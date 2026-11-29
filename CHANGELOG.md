@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-11-30
+
+- Make `skill install` refresh the managed `wecom-channel/SKILL.md` in one step. Existing scripts may still pass `--overwrite`. Installation reports the resulting version alignment and gives a destination hint when it detects no hosts.
+- Make `skill status` recommend only the remaining install or reload steps. Update the companion Skill and loaded-version handshake to 0.1.21.
+
 ## [0.8.0] - 2026-11-29
 
 - Add operator `media upload` and image, inline file, member/everyone mention and feedback options for `post/reply propose` and `create`. Show every attachment and notification during proposal review.
@@ -310,7 +315,8 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.0...v0.7.1
 [0.7.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.6.1...v0.7.0

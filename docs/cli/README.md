@@ -1647,7 +1647,7 @@ Usage:
   wecom-channel-cli skill [command]
 
 Available Commands:
-  install     install companion Skill for detected or selected agent hosts
+  install     Install or refresh the bundled wecom-channel/SKILL.md in the selected agent directories
   path        path companion Skill for detected or selected agent hosts
   show        Print the embedded Skill
   status      status companion Skill for detected or selected agent hosts
@@ -1665,17 +1665,16 @@ Use "wecom-channel-cli skill [command] --help" for more information about a comm
 
 ## wecom-channel-cli skill install
 
-install companion Skill for detected or selected agent hosts
+Install or refresh the bundled wecom-channel/SKILL.md in the selected agent directories
 
 ```text
 Usage:
   wecom-channel-cli skill install [flags]
 
 Flags:
-      --agent string   Agent ID supported by agent-cli-kit (for example codex or claude)
+      --agent string   Agent ID supported by agent-cli-kit (for example codex or claude-code)
       --dir string     Explicit parent skills directory
       --dry-run        Preview installation without writing
-      --overwrite      Replace differing installed content after reviewing it
       --project        Use project rather than global agent paths
 
 Global Flags:
@@ -1696,7 +1695,7 @@ Usage:
   wecom-channel-cli skill path [flags]
 
 Flags:
-      --agent string   Agent ID supported by agent-cli-kit (for example codex or claude)
+      --agent string   Agent ID supported by agent-cli-kit (for example codex or claude-code)
       --dir string     Explicit parent skills directory
       --project        Use project rather than global agent paths
 
@@ -1735,7 +1734,7 @@ Usage:
   wecom-channel-cli skill status [flags]
 
 Flags:
-      --agent string   Agent ID supported by agent-cli-kit (for example codex or claude)
+      --agent string   Agent ID supported by agent-cli-kit (for example codex or claude-code)
       --dir string     Explicit parent skills directory
       --project        Use project rather than global agent paths
 

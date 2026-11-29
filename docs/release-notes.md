@@ -1,20 +1,19 @@
-# WeCom Channel CLI 0.8.0
+# WeCom Channel CLI 0.8.1
 
-A trusted operator can upload a temporary image or file with `media upload`.
-Use the returned `data.media_id` on `post` or `reply` with either `propose`
-or `create`. One message can include up to eight images in display order.
-Inline file references, member mentions, everyone notifications and feedback
-IDs are also supported. See the [image and file examples](../README.md#send-an-image-or-inline-file).
+Upgrade the CLI, then refresh the copies of its companion Skill used by local agent hosts.
 
-Install the CLI with `npm install -g @angelmsger/wecom-channel-cli@0.8.0`.
-Upgrade the broker and operator CLI together, then restart the existing
-broker or `serve` process to load the new binary. Keep its profile, policy
-and proposal ledger. Older reviewers can approve existing plain-text proposals.
-Rich proposals require a reviewer that displays their attachments and notifications.
-After the ledger contains a rich proposal or the new feedback metadata, v0.7.1
-cannot open it. Keep the ledger intact and use v0.8.0 or a compatible newer broker
-when recovering pending or uncertain sends.
+```sh
+npm install -g @angelmsger/wecom-channel-cli@0.8.1
+wecom-channel-cli skill install
+```
 
-Run `wecom-channel-cli skill install` and reload the agent context to load
-companion Skill 0.1.20. `wecom-channel-cli skill status` reports whether the
-installed, embedded and loaded versions match.
+The installer replaces `wecom-channel/SKILL.md` with the bundled version,
+including any edits made to that managed file. Adjacent files are preserved.
+An identical copy is left in place. Use `--dry-run` to preview, or select
+a destination with `--agent`, `--project` or `--dir`. Existing scripts
+that pass `--overwrite` remain compatible.
+
+Reload the agent context and run `wecom-channel-cli skill status` to verify
+that it loaded companion Skill 0.1.21. This patch changes the local installer.
+The [0.8.0 notes](https://github.com/AngelMsger/wecom-channel-cli/blob/v0.8.0/docs/release-notes.md)
+cover broker upgrades for rich messages.
