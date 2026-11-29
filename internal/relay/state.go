@@ -145,7 +145,7 @@ func (s *State) Collect(p broker.ScanPage, c Config, now time.Time) error {
 	for _, raw := range p.Items {
 		b, err := json.Marshal(raw)
 		var r Record
-		if err != nil || safejson.Decode(b, &r, true) != nil || r.Data.Feedback != "" {
+		if err != nil || safejson.Decode(b, &r, true) != nil || r.Data.HasFeedback() {
 			return stateError()
 		}
 		if c.Accept(r.Data) {
@@ -412,7 +412,7 @@ func (s State) Validate() error {
 	seen := map[int64]bool{}
 	check := func(r Record) bool {
 		v := r.Data
-		if v.Sequence < 1 || v.Sequence > s.After || seen[v.Sequence] || v.Bot != s.Identity.Bot || v.Channel != s.Identity.Channel || !v.ObservationOnly || (v.Kind != "topic_event" && v.Kind != "topic_reply_event") || !apiclient.Identifier(v.ID, 256) || !apiclient.Identifier(v.Post, 128) || v.Feedback != "" || r.Trust != "untrusted" || r.Warning != apiclient.Warning || r.Source.Context != s.Identity.Context || r.Source.Channel != v.Channel || r.Source.Service != "wecom" {
+		if v.Sequence < 1 || v.Sequence > s.After || seen[v.Sequence] || v.Bot != s.Identity.Bot || v.Channel != s.Identity.Channel || !v.ObservationOnly || (v.Kind != "topic_event" && v.Kind != "topic_reply_event") || !apiclient.Identifier(v.ID, 256) || !apiclient.Identifier(v.Post, 128) || v.HasFeedback() || r.Trust != "untrusted" || r.Warning != apiclient.Warning || r.Source.Context != s.Identity.Context || r.Source.Channel != v.Channel || r.Source.Service != "wecom" {
 			return false
 		}
 		seen[v.Sequence] = true

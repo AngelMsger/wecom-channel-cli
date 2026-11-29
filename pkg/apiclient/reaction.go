@@ -141,8 +141,8 @@ func ValidEmojiType(value int) bool { return value >= 1 && value <= len(emojiLab
 func buildReaction(r WriteRequest) (Plan, error) {
 	if !Identifier(r.Channel, 128) || !Identifier(r.Key, 128) || !Identifier(r.Post, 128) ||
 		(r.Reply != "" && !Identifier(r.Reply, 128)) || (r.Event != "" && !Identifier(r.Event, 256)) ||
-		r.Content != "" || r.ParentReply != "" {
-		return Plan{}, e.New(e.CategoryUsage, "BAD_REACTION_TARGET", "A reaction requires a channel, post and idempotency key, with an optional reply and mention event. Text and parent-reply fields are not accepted.")
+		r.Content != "" || r.ParentReply != "" || r.HasContentOptions() {
+		return Plan{}, e.New(e.CategoryUsage, "BAD_REACTION_TARGET", "A reaction requires a channel, post and idempotency key, with an optional reply and mention event. Message content and parent-reply fields are not accepted.")
 	}
 	if !ValidEmojiType(r.EmojiType) {
 		return Plan{}, e.New(e.CategoryUsage, "BAD_EMOJI_TYPE", "Choose a native emoji_type from reaction types.").WithNextSteps("wecom-channel-cli reaction types")

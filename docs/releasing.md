@@ -135,9 +135,14 @@ The environment identity described above does not add a step or an approval.
 The stronger checksum installer and the connector's Unix-only platform boundary
 remain product-specific requirements.
 
+## Version 0.8.0
+
+Version 0.8.0 adds temporary media uploads and rich content for channel posts
+and replies. The bundled companion Skill is 0.1.20. See the [upgrade notes](release-notes.md).
+
 ## Version 0.7.1
 
-Version 0.7.1 includes the standalone workspace guide and uses agent-cli-kit v0.9.1. See the [upgrade notes](release-notes.md).
+Version 0.7.1 includes the standalone workspace guide and uses agent-cli-kit v0.9.1. See the [0.7.1 upgrade notes](https://github.com/AngelMsger/wecom-channel-cli/blob/v0.7.1/docs/release-notes.md).
 
 ## Version 0.7.0
 

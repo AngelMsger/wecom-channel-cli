@@ -21,6 +21,8 @@ import (
 )
 
 type processPollAPI struct {
+	noUploads
+
 	stage atomic.Int32
 	reads atomic.Int32
 }

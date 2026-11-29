@@ -30,6 +30,12 @@ type Event struct {
 	Received            int64  `json:"received_at"`
 	Change              int    `json:"change,omitempty"`
 	Feedback            string `json:"feedback,omitempty"`
+	FeedbackID          string `json:"feedback_id,omitempty"`
+	InaccurateReasons   []int  `json:"inaccurate_reason_list,omitempty"`
+}
+
+func (v Event) HasFeedback() bool {
+	return v.Feedback != "" || v.FeedbackID != "" || len(v.InaccurateReasons) != 0
 }
 
 // IsSelf distinguishes authenticated callback actors from polled resource authors.
@@ -102,7 +108,16 @@ func Parse(data []byte, bot string, now time.Time) (Event, error) {
 			if len(fields.Content) > 8192 {
 				return Event{}, ErrInvalid
 			}
+			var feedback struct {
+				ID      string `json:"id"`
+				Reasons []int  `json:"inaccurate_reason_list"`
+			}
+			if json.Unmarshal(raw.Event[kind], &feedback) != nil || !apiclient.ValidFeedbackID(feedback.ID) || len(feedback.Reasons) > 4 {
+				return Event{}, ErrInvalid
+			}
 			v.Feedback = fields.Content
+			v.FeedbackID = feedback.ID
+			v.InaccurateReasons = feedback.Reasons
 		}
 	case "topic_bot_join_leave", "topic_member_change":
 		if fields.Change < 1 || fields.Change > 2 {

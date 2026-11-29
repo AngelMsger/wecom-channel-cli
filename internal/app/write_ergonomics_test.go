@@ -228,8 +228,8 @@ func TestProposalReviewInteractiveWorkflowAndGuards(t *testing.T) {
 
 	// Submit 3 proposals via agent socket.
 	for _, args := range [][]string{
-		{"--config-dir", cfgDir, "post", "propose", "--key", "rev-1", "--text", "Daily doc 11.11"},
-		{"--config-dir", cfgDir, "reply", "propose", "--post", "p-1", "--key", "rev-2", "--text", "Reply draft"},
+		{"--config-dir", cfgDir, "post", "propose", "--key", "rev-1", "--text", "Daily doc 11.11", "--image", "review-image"},
+		{"--config-dir", cfgDir, "reply", "propose", "--post", "p-1", "--key", "rev-2", "--text", "Reply draft ${inline_file:notes} ${inline_mention:m} ${inline_mention_all}", "--inline-file", "notes=review-file", "--mention", "m=member-1", "--mention-all", "--feedback-id", "weekly 反馈\nnext"},
 		{"--config-dir", cfgDir, "reaction", "propose", "--post", "p-1", "--emoji-type", "1", "--action", "add", "--key", "rev-3"},
 	} {
 		if _, _, err := runRootWithRuntime(context.Background(), rt, args...); err != nil {
@@ -292,6 +292,12 @@ func TestProposalReviewInteractiveWorkflowAndGuards(t *testing.T) {
 	}
 	if !strings.Contains(errOut, "Engineering") || !strings.Contains(errOut, "Digest:") {
 		t.Fatalf("expected channel and digest in stderr preview, got: %s", errOut)
+	}
+
+	for _, detail := range []string{"Image media_id: review-image", "File notes: review-file", "Mention m: member-1", "Notify all channel members", `Feedback ID: "weekly 反馈\nnext"`} {
+		if !strings.Contains(errOut, detail) {
+			t.Fatalf("missing review detail %q", detail)
+		}
 	}
 
 	// Explicit --socket <admin_socket> reviews the single remaining pending proposal.

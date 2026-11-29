@@ -87,8 +87,8 @@ bounded full snapshots, persistent deduplication and no callback requirement.
 ## Connection mode and access
 
 The [overview](https://developer.work.weixin.qq.com/document/path/101906)
-describes channel rollout from version 5.0.12 and still marks channel long
-connections as in development. It distinguishes three bot permission levels:
+describes channel rollout from version 5.0.12. As checked on 2026-11-29, it
+documents both URL callbacks and long connections. It distinguishes three bot permission levels:
 read all and proactively send; read all and reply only when mentioned; and
 read/reply only when mentioned. Do not confuse `TopicInfo.permission`
 (public/private channel) with the bot's capabilities. The CLI enforces its own
@@ -109,20 +109,46 @@ All implemented requests are fixed HTTPS POSTs on `qyapi.weixin.qq.com`, under
 
 | Official documentation | Endpoint suffix | Support |
 | --- | --- | --- |
-| [Token](https://developer.work.weixin.qq.com/document/path/101910) | `get_token` | Broker only; memory cache |
+| [Token](https://developer.work.weixin.qq.com/document/path/101910) | `get_token` | Memory cache in the broker or trusted operator client |
 | [Channel information](https://developer.work.weixin.qq.com/document/path/101925) | `topic/get_topic_list`, `topic/get_topic_member_list` | Discovery, one bounded page; agent channel list is restricted to configured IDs |
 | [Mention content](https://developer.work.weixin.qq.com/document/path/101913) / [all content](https://developer.work.weixin.qq.com/document/path/101922) | `topic/get_post_list`, `topic/get_reply_list` | Exact reads and bounded listing; attachment credentials removed |
 | [Search](https://developer.work.weixin.qq.com/document/path/101923) | `topic/search`, `topic/get_search_result` | Two-step search scoped to one allowed channel; job ID is discoverable from matching channels |
-| [Mention replies](https://developer.work.weixin.qq.com/document/path/101915) / [proactive content](https://developer.work.weixin.qq.com/document/path/101924) | `topic/send_post`, `topic/send_reply` | Reviewed text/Markdown only, up to 20480 UTF-8 bytes |
+| [Mention replies](https://developer.work.weixin.qq.com/document/path/101915) / [proactive content](https://developer.work.weixin.qq.com/document/path/101924) | `topic/send_post`, `topic/send_reply` | Markdown, ordered images, inline files, member/everyone mentions and feedback IDs for proposals and direct writes |
 | [Events](https://developer.work.weixin.qq.com/document/path/101918) | Callback JSON | Seven documented kinds recognized; mentions remain human-allowlisted, while explicit observe_all permits post/reply observations from humans and other bots; this bot is always excluded |
 | [Crypto](https://developer.work.weixin.qq.com/document/path/101909) / [algorithm](https://developer.work.weixin.qq.com/document/path/101778) | GET verification and encrypted POST | SHA-1 sorted signature, AES-256-CBC, PKCS#7 block size 32, empty receive ID for self-built bots |
-| [Temporary media](https://developer.work.weixin.qq.com/document/path/101917) | Upload lifecycle | Deferred: filesystem access and content disclosure require a separate capability design |
+| [Temporary media](https://developer.work.weixin.qq.com/document/path/101917) | `upload_media_init/chunk/finish` | Operator-only temporary upload for image, file, voice and video |
 | [Forwarded chat records](https://developer.work.weixin.qq.com/document/path/101959) | Chat-record reads | Deferred; no automatic expansion |
 | [Mention reactions](https://developer.work.weixin.qq.com/document/path/101915) / [proactive reactions](https://developer.work.weixin.qq.com/document/path/101924) | `topic/post_emoji` | Operator-approved native add/remove on posts or replies; bounded reaction reads through content APIs |
 
 The maximum exposed page size is deliberately smaller than the upstream maximum
 where useful: 50 for remote reads, 20 for search results, and 100 for local inbox
 or proposal pages. Agent channel discovery is bound to exactly one channel per context.
+
+## Channel capability audit — 2026-11-29
+
+The [long-connection send specification](https://developer.work.weixin.qq.com/document/path/101967)
+wraps data in command frames. The CLI uses the HTTP schemas documented in the
+table above. Proactive posts, proactive replies and replies to authenticated
+mentions accept the same content fields. The send endpoints take image IDs in
+`image_list`, file IDs in `inline_file_list`, and human member IDs in
+`inline_mention_list`. All three lists are limited to eight entries each.
+The feedback callback carries the caller's ID and optional negative-feedback
+reasons. The read APIs return temporary download credentials for attachments.
+The CLI exposes the image count, filenames and mention identities.
+
+The upload overview mentions 4 MB chunks and its walkthrough mentions
+multipart. The chunk endpoint's parameter table specifies JSON
+`base64_data` and 512 KiB before encoding. The implementation follows that
+table, sends ordered chunks and supplies the optional MD5 for assembly.
+Sessions expire after 30 minutes, completed media after three days. The upload
+endpoint accepts voice and video. Channel post and reply schemas only define
+image and file reference fields.
+
+Separate documented capabilities remain outside this connector's HTTPS send
+path: long-connection transport, [expanding forwarded chat records](https://developer.work.weixin.qq.com/document/path/101959),
+and [stopping group-channel synchronization](https://developer.work.weixin.qq.com/document/path/101948).
+The last operation changes bot integration settings. API inventory and local
+mock verification do not establish tenant-specific access.
 
 ## Documentation ambiguities handled conservatively
 
@@ -187,9 +213,6 @@ and stop. Bounded retries alone cannot prevent repeated paid wakeups. An operato
 must establish the outcome from host run history before retrying an unknown batch.
 Worker claims can suppress duplicate business processing, not prior AI startup.
 
-This review could not retrieve the WeCom pages linked above. The channel
-long-connection statement remains the earlier dated WeCom review, not a newly
-verified availability claim. Existing authenticated callback intake is the push
-backend; configured deployments otherwise use bounded polling and diff. This
-change adds no unverified channel WebSocket protocol. Local mocks validate the
-CLI contract; no production Grok routine was invoked for this review.
+The 2026-11-12 review concerned the Grok host contract. The channel capability
+audit above records the subsequent WeCom documentation check. Local mocks
+verified the CLI contract. No production Grok routine was invoked.

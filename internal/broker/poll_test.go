@@ -17,6 +17,8 @@ import (
 )
 
 type pollAPI struct {
+	noUploads
+
 	mu    sync.Mutex
 	pages map[string]apiclient.Page
 	reads []apiclient.Query

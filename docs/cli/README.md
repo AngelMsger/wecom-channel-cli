@@ -20,6 +20,7 @@ Available Commands:
   doctor      Check broker readiness and policy; use auth check to verify upstream credentials
   event       Read or watch channel observations and authenticated callback events
   listen      Stream observations from selected channels as NDJSON with automatic recovery
+  media       Prepare temporary media for channel posts and replies
   member      Inspect member data through broker policy
   policy      Generate or validate the broker's operator-owned authorization policy offline
   post        Inspect post data through broker policy
@@ -555,6 +556,58 @@ Global Flags:
       --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
 ```
 
+## wecom-channel-cli media
+
+Prepare temporary media for channel posts and replies
+
+```text
+Usage:
+  wecom-channel-cli media [flags]
+  wecom-channel-cli media [command]
+
+Available Commands:
+  upload      Operator-only: upload one temporary asset and return its three-day media_id
+
+Global Flags:
+      --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
+      --config-dir string    Client context directory (or WECOM_CHANNEL_CONFIG)
+      --format string        Output format: json or ndjson; trust metadata is always retained (default "json")
+      --socket string        Unix socket path (or WECOM_CHANNEL_SOCKET)
+      --timeout duration     Bound the entire local request (default 1m5s)
+      --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
+
+Use "wecom-channel-cli media [command] --help" for more information about a command.
+```
+
+## wecom-channel-cli media upload
+
+Operator-only: upload one temporary asset and return its three-day media_id
+
+```text
+Usage:
+  wecom-channel-cli media upload [flags]
+
+Examples:
+  wecom-channel-cli media upload --type image --file chart.png --dry-run
+  wecom-channel-cli media upload --type image --file chart.png --yes
+
+Flags:
+      --bot-id string   Bot ID for the upload (defaults to the connected operator profile)
+      --dry-run         Inspect the upload name, size, chunk count and checksum offline
+      --file string     Local file path, or - for stdin with --name
+      --name string     Filename sent to WeCom (defaults to the local basename; required for stdin)
+      --type string     Temporary media type: image, file, voice or video; channel messages reference image or file
+      --yes             Confirm this file transfer to WeCom
+
+Global Flags:
+      --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
+      --config-dir string    Client context directory (or WECOM_CHANNEL_CONFIG)
+      --format string        Output format: json or ndjson; trust metadata is always retained (default "json")
+      --socket string        Unix socket path (or WECOM_CHANNEL_SOCKET)
+      --timeout duration     Bound the entire local request (default 1m5s)
+      --use-context string   Select a channel security context (or WECOM_CHANNEL_CONTEXT)
+```
+
 ## wecom-channel-cli member
 
 Inspect member data through broker policy
@@ -704,14 +757,19 @@ Examples:
   wecom-channel-cli post create --channel Engineering --text "Status update" --dry-run
 
 Flags:
-      --channel string    Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
-      --data-dir string   Optional private data directory override
-      --dry-run           Preview the exact request plan without writing state or sending
-      --key string        Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)
-      --stdin             Read exact content from stdin
-      --strict-fs         Enforce full ancestor directory checks up to /
-      --text string       Exact text to publish; use --stdin to avoid shell quoting and argv exposure
-      --yes               Confirm direct publication to WeCom
+      --channel string            Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
+      --data-dir string           Optional private data directory override
+      --dry-run                   Preview the exact request plan without writing state or sending
+      --feedback-id string        Associate a caller-chosen ID with feedback on this message
+      --image stringArray         Image media_id from media upload --type image (repeat up to eight times, in display order)
+      --inline-file stringArray   Bind ${inline_file:NAME} to NAME=MEDIA_ID from media upload --type file (repeat up to eight times)
+      --key string                Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)
+      --mention stringArray       Bind ${inline_mention:NAME} to NAME=USERID from member list (repeat up to eight times)
+      --mention-all               Allow the explicit ${inline_mention_all} placeholder to notify everyone
+      --stdin                     Read exact Markdown from stdin
+      --strict-fs                 Enforce full ancestor directory checks up to /
+      --text string               Exact Markdown content; use --stdin to avoid shell quoting and argv exposure
+      --yes                       Confirm direct publication to WeCom
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
@@ -777,11 +835,16 @@ Usage:
   wecom-channel-cli post propose [flags]
 
 Flags:
-      --channel string   Exact channel ID
-      --dry-run          Preview the exact proposal without storing or sending it
-      --key string       Stable caller-chosen idempotency key; reuse it after a transport failure
-      --stdin            Read the exact content from stdin; no file is opened by the broker
-      --text string      Exact text to propose; use --stdin to avoid shell quoting and argv exposure
+      --channel string            Exact channel ID
+      --dry-run                   Preview the exact proposal without storing or sending it
+      --feedback-id string        Associate a caller-chosen ID with feedback on this message
+      --image stringArray         Image media_id from media upload --type image (repeat up to eight times, in display order)
+      --inline-file stringArray   Bind ${inline_file:NAME} to NAME=MEDIA_ID from media upload --type file (repeat up to eight times)
+      --key string                Stable caller-chosen idempotency key; reuse it after a transport failure
+      --mention stringArray       Bind ${inline_mention:NAME} to NAME=USERID from member list (repeat up to eight times)
+      --mention-all               Allow the explicit ${inline_mention_all} placeholder to notify everyone
+      --stdin                     Read exact Markdown from stdin
+      --text string               Exact Markdown content; use --stdin to avoid shell quoting and argv exposure
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
@@ -1353,17 +1416,22 @@ Examples:
   wecom-channel-cli reply create --channel Engineering --post POST_ID --text "Looks good" --dry-run
 
 Flags:
-      --channel string        Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
-      --data-dir string       Optional private data directory override
-      --dry-run               Preview the exact request plan without writing state or sending
-      --event string          Optional authenticated mention event ID
-      --key string            Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)
-      --parent-reply string   Optional exact parent reply ID
-      --post string           Exact post ID
-      --stdin                 Read exact content from stdin
-      --strict-fs             Enforce full ancestor directory checks up to /
-      --text string           Exact text to publish; use --stdin to avoid shell quoting and argv exposure
-      --yes                   Confirm direct publication to WeCom
+      --channel string            Target channel name, context, or topic_id from profile.yaml (optional when unambiguous)
+      --data-dir string           Optional private data directory override
+      --dry-run                   Preview the exact request plan without writing state or sending
+      --event string              Optional authenticated mention event ID
+      --feedback-id string        Associate a caller-chosen ID with feedback on this message
+      --image stringArray         Image media_id from media upload --type image (repeat up to eight times, in display order)
+      --inline-file stringArray   Bind ${inline_file:NAME} to NAME=MEDIA_ID from media upload --type file (repeat up to eight times)
+      --key string                Optional caller-chosen idempotency key (recommended for retryable scripts; auto-generated if omitted)
+      --mention stringArray       Bind ${inline_mention:NAME} to NAME=USERID from member list (repeat up to eight times)
+      --mention-all               Allow the explicit ${inline_mention_all} placeholder to notify everyone
+      --parent-reply string       Optional exact parent reply ID
+      --post string               Exact post ID
+      --stdin                     Read exact Markdown from stdin
+      --strict-fs                 Enforce full ancestor directory checks up to /
+      --text string               Exact Markdown content; use --stdin to avoid shell quoting and argv exposure
+      --yes                       Confirm direct publication to WeCom
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval
@@ -1431,14 +1499,19 @@ Usage:
   wecom-channel-cli reply propose [flags]
 
 Flags:
-      --channel string        Exact channel ID
-      --dry-run               Preview the exact proposal without storing or sending it
-      --event string          Authenticated mention event ID (required unless read_all is permitted)
-      --key string            Stable caller-chosen idempotency key; reuse it after a transport failure
-      --parent-reply string   Optional exact parent reply ID
-      --post string           Exact post ID
-      --stdin                 Read the exact content from stdin; no file is opened by the broker
-      --text string           Exact text to propose; use --stdin to avoid shell quoting and argv exposure
+      --channel string            Exact channel ID
+      --dry-run                   Preview the exact proposal without storing or sending it
+      --event string              Authenticated mention event ID (required unless read_all is permitted)
+      --feedback-id string        Associate a caller-chosen ID with feedback on this message
+      --image stringArray         Image media_id from media upload --type image (repeat up to eight times, in display order)
+      --inline-file stringArray   Bind ${inline_file:NAME} to NAME=MEDIA_ID from media upload --type file (repeat up to eight times)
+      --key string                Stable caller-chosen idempotency key; reuse it after a transport failure
+      --mention stringArray       Bind ${inline_mention:NAME} to NAME=USERID from member list (repeat up to eight times)
+      --mention-all               Allow the explicit ${inline_mention_all} placeholder to notify everyone
+      --parent-reply string       Optional exact parent reply ID
+      --post string               Exact post ID
+      --stdin                     Read exact Markdown from stdin
+      --text string               Exact Markdown content; use --stdin to avoid shell quoting and argv exposure
 
 Global Flags:
       --allow-writes         Override only WECOM_CHANNEL_CLI_READ_ONLY; never broker policy or approval

@@ -31,6 +31,8 @@ import (
 )
 
 type fakeAPI struct {
+	noUploads
+
 	mu     sync.Mutex
 	reads  []apiclient.Query
 	sends  int
@@ -483,5 +485,37 @@ func TestDirectWriteBoundaryAndLedgerSemantics(t *testing.T) {
 	assertCode(t, err, "PROPOSAL_TERMINAL")
 	if api.sends != 2 {
 		t.Fatalf("expected 2 total send attempts (1 sent + 1 uncertain), got %d", api.sends)
+	}
+}
+
+type noUploads struct{}
+
+func (noUploads) UploadMedia(context.Context, *apiclient.MediaUpload) (apiclient.MediaResult, error) {
+	panic("unexpected media upload")
+}
+
+func TestRichApprovalBindsAssetsAndRequiresUpdatedReviewer(t *testing.T) {
+	b, api := fixture(t)
+	b.Config.ReadOnly = false
+	addMention(t, b)
+	r := apiclient.WriteRequest{Kind: "reply", Channel: "channel-a", Post: "post-a", ParentReply: "reply-a", Event: "event-a", Key: "image-reply", Content: "notes", Images: []apiclient.MediaRef{{MediaID: "asset-A"}}}
+	out, err := b.Handle(context.Background(), Request{Operation: "proposal.create", Write: &r}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := out.Item.Data.(state.Proposal)
+	r.Images = []apiclient.MediaRef{{MediaID: "asset-B"}}
+	_, err = b.Handle(context.Background(), Request{Operation: "proposal.create", Write: &r}, false)
+	assertCode(t, err, "KEY_REUSED")
+	approve := Request{Operation: "approval.approve", ID: p.ID, Digest: p.Digest, Yes: true}
+	_, err = b.Handle(context.Background(), approve, true)
+	assertCode(t, err, "REVIEW_UPGRADE_REQUIRED")
+	if api.sends != 0 {
+		t.Fatal("old reviewer sent rich content")
+	}
+	approve.ReviewedContent = true
+	_, err = b.Handle(context.Background(), approve, true)
+	if err != nil || api.sends != 1 {
+		t.Fatal(err, api.sends)
 	}
 }

@@ -316,6 +316,7 @@ func (b *Broker) decodePoll(observations map[string]state.PollObservation, now t
 		v.Change, v.ChangeBasis = 3, "recall_flag"
 	}
 	fingerprint := m
+	fingerprint.Mentions = nil  // Keep the existing snapshot digest when reads gain mention metadata.
 	fingerprint.Reactions = nil // Reaction membership is not a post/reply change feed.
 	observation := state.PollObservation{Key: key, Digest: apiclient.Digest(fingerprint), Event: v}
 	if old, exists := observations[key]; exists && old.Digest != observation.Digest {

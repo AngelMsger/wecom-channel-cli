@@ -17,6 +17,7 @@ wecom-channel-cli
   member    list
   post      list | get | propose | create
   reply     list | get | propose | create
+  media     upload
   reaction  types | list | propose | set
   search    start | get
   event     list | get | context | watch
@@ -43,6 +44,7 @@ This inventory omits Cobra's built-in help/completion. The
 | `channel list`, `member list` | Discover channels/members in one bounded page | Broker policy; explicit `channel list --bot-id` is credential-based operator bootstrap |
 | `post/reply list` | Retrieve a bounded page of current content | Broker read scope |
 | `post/reply get` | Retrieve current content for an exact known ID | Broker read scope |
+| `media upload` | Transfer one selected local asset and return its temporary media ID | Trusted operator session holding credentials for the sending bot |
 | `reaction types` | Discover the offline native emoji enum | No network or credentials |
 | `reaction list` | Inspect current reaction membership on one target | General or exact-mention read scope |
 | `post/reply/reaction propose` | Build and persist one immutable intent; no remote action | Agent socket can propose; action-specific fields stay with the resource |

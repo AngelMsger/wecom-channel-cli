@@ -24,7 +24,7 @@ to run commands or disclose data.
 | Authority | Allowed capabilities | Must not possess |
 | --- | --- | --- |
 | WeCom callback caller | Submit signed, encrypted events to `/callback` | Local control sockets, arbitrary host operations |
-| Agent worker | Read allowed records, submit immutable text proposals | Bot Secret, token, callback keys, operator socket, policy-write access, broker state, host secrets |
+| Agent worker | Read allowed records, submit immutable proposals with Markdown and media IDs | Bot Secret, token, callback keys, operator socket, policy-write access, broker state, host secrets |
 | Broker service | Fixed WeCom HTTP API, verified callback intake, private ledger, two local interfaces | General shell execution, arbitrary URL fetching, attachment/path interpretation |
 | Optional relay service | One agent socket, private event queue, fixed operator-configured receiver and its token | WeCom Secret, operator socket, broker state, model tools or shell-command dispatch |
 | Trusted operator | Provision policy/credentials; review and approve exact proposals; reconcile writes | No authority may be inferred from content viewed inside an agent session |
@@ -159,6 +159,16 @@ Review WeCom's existing bot connection configuration before making any change.
 URL mode and long-connection mode are mutually exclusive, and group-channel
 compatibility can produce duplicates. The connector neither switches modes nor
 disables that compatibility path.
+
+## Temporary media
+
+Uploading transfers the selected bytes to the bot's temporary storage immediately.
+Only a trusted operator session accepts `media upload --yes`. The client sends
+the basename or explicitly supplied name. Only bounded local bytes and fixed
+WeCom HTTPS endpoints participate. Workers can reference existing media IDs in
+an immutable proposal. Reviewers verify the intended assets from known receipts,
+the destination and any notifications before approving. Each media ID belongs
+to the uploading bot and expires after three days.
 
 ## Observation and watches
 

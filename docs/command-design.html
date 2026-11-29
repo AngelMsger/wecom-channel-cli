@@ -13,6 +13,7 @@ flag, alias or the fact that a command appears in help.</p>
   member    list
   post      list | get | propose | create
   reply     list | get | propose | create
+  media     upload
   reaction  types | list | propose | set
   search    start | get
   event     list | get | context | watch
@@ -71,6 +72,11 @@ flag, alias or the fact that a command appears in help.</p>
 <td><code>post/reply get</code></td>
 <td>Retrieve current content for an exact known ID</td>
 <td>Broker read scope</td>
+</tr>
+<tr>
+<td><code>media upload</code></td>
+<td>Transfer one selected local asset and return its temporary media ID</td>
+<td>Trusted operator session holding credentials for the sending bot</td>
 </tr>
 <tr>
 <td><code>reaction types</code></td>
