@@ -3,6 +3,7 @@ package apiclient
 import (
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	e "github.com/angelmsger/wecom-channel-cli/pkg/errors"
 )
@@ -20,6 +21,10 @@ type InlineMention struct {
 	Placeholder string `json:"placeholder"`
 	Member      User   `json:"member"`
 }
+
+// ValidFeedbackID accepts the optional caller-defined correlation string used
+// by channel sends and feedback callbacks. Its limit is measured in UTF-8 bytes.
+func ValidFeedbackID(id string) bool { return len(id) <= 256 && utf8.ValidString(id) }
 
 var placeholderName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 
@@ -95,8 +100,8 @@ func (r WriteRequest) addContentFields(body map[string]any) error {
 		body["inline_mention_list"] = r.Mentions
 	}
 	if r.FeedbackID != "" {
-		if !Identifier(r.FeedbackID, 256) {
-			return e.New(e.CategoryUsage, "BAD_FEEDBACK_ID", "Use a feedback ID of up to 256 bytes without whitespace or control characters.")
+		if !ValidFeedbackID(r.FeedbackID) {
+			return e.New(e.CategoryUsage, "BAD_FEEDBACK_ID", "Use a feedback ID of up to 256 UTF-8 bytes.")
 		}
 		body["feedback"] = map[string]string{"id": r.FeedbackID}
 	}

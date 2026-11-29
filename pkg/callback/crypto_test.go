@@ -50,8 +50,8 @@ func FuzzOpen(f *testing.F) {
 }
 
 func TestFeedbackCorrelation(t *testing.T) {
-	v, err := Parse([]byte(`{"msgid":"msg","create_time":123,"aibotid":"bot","topic_id":"ch","from":{"userid":"user"},"msgtype":"event","event":{"eventtype":"feedback_event","feedback_event":{"id":"form-1","type":2,"post_id":"post","reply_id":"reply","content":"detail","inaccurate_reason_list":[2,4]}}}`), "bot", time.Unix(124, 0))
-	if err != nil || v.FeedbackID != "form-1" || v.Feedback != "detail" || len(v.InaccurateReasons) != 2 || v.InaccurateReasons[1] != 4 {
+	v, err := Parse([]byte(`{"msgid":"msg","create_time":123,"aibotid":"bot","topic_id":"ch","from":{"userid":"user"},"msgtype":"event","event":{"eventtype":"feedback_event","feedback_event":{"id":"周报 42","type":2,"post_id":"post","reply_id":"reply","content":"detail","inaccurate_reason_list":[2,4]}}}`), "bot", time.Unix(124, 0))
+	if err != nil || v.FeedbackID != "周报 42" || v.Feedback != "detail" || len(v.InaccurateReasons) != 2 || v.InaccurateReasons[1] != 4 {
 		t.Fatal(v, err)
 	}
 }

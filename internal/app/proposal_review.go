@@ -423,7 +423,7 @@ func (s *appState) proposalReviewCommand(runtime profileRuntime) *cobra.Command 
 						fmt.Fprintln(errOut, "Notify all channel members")
 					}
 					if p.Request.FeedbackID != "" {
-						fmt.Fprintf(errOut, "Feedback ID: %s\n", sanitizeTerminalText(p.Request.FeedbackID))
+						fmt.Fprintf(errOut, "Feedback ID: %q\n", p.Request.FeedbackID)
 					}
 					fmt.Fprintf(errOut, "Content (%d bytes, untrusted):\n---\n%s\n---\n", len(p.Request.Content), sanitizeTerminalText(p.Request.Content))
 				}

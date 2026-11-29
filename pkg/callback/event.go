@@ -112,7 +112,7 @@ func Parse(data []byte, bot string, now time.Time) (Event, error) {
 				ID      string `json:"id"`
 				Reasons []int  `json:"inaccurate_reason_list"`
 			}
-			if json.Unmarshal(raw.Event[kind], &feedback) != nil || (feedback.ID != "" && !apiclient.Identifier(feedback.ID, 256)) || len(feedback.Reasons) > 4 {
+			if json.Unmarshal(raw.Event[kind], &feedback) != nil || !apiclient.ValidFeedbackID(feedback.ID) || len(feedback.Reasons) > 4 {
 				return Event{}, ErrInvalid
 			}
 			v.Feedback = fields.Content

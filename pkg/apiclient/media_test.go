@@ -131,13 +131,13 @@ func TestRichContentWireAndValidation(t *testing.T) {
 		Images:     []MediaRef{{"image1"}, {"image2"}},
 		Files:      []InlineFile{{"doc", "file"}},
 		Mentions:   []InlineMention{{"m", User{UserID: "member"}}},
-		MentionAll: true, FeedbackID: "feedback",
+		MentionAll: true, FeedbackID: "周报 42",
 	}
 	plan, err := BuildWrite(base)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `{"topic_id":"chan","post_id":"post","parent_reply_id":"parent","content":"${inline_file:doc} ${inline_mention:m} ${inline_mention_all}","image_list":[{"media_id":"image1"},{"media_id":"image2"}],"inline_file_list":[{"placeholder":"doc","media_id":"file"}],"inline_mention_list":[{"placeholder":"m","member":{"type":0,"userid":"member"}}],"feedback":{"id":"feedback"}}`
+	want := `{"topic_id":"chan","post_id":"post","parent_reply_id":"parent","content":"${inline_file:doc} ${inline_mention:m} ${inline_mention_all}","image_list":[{"media_id":"image1"},{"media_id":"image2"}],"inline_file_list":[{"placeholder":"doc","media_id":"file"}],"inline_mention_list":[{"placeholder":"m","member":{"type":0,"userid":"member"}}],"feedback":{"id":"周报 42"}}`
 	var expected, actual any
 	j, _ := json.Marshal(plan.Body)
 	if json.Unmarshal([]byte(want), &expected) != nil || json.Unmarshal(j, &actual) != nil || !reflect.DeepEqual(actual, expected) {
@@ -155,7 +155,8 @@ func TestRichContentWireAndValidation(t *testing.T) {
 		func(r *WriteRequest) { r.Content = "no placeholders" },
 		func(r *WriteRequest) { r.Content += "${inline_unknown" },
 		func(r *WriteRequest) { r.MentionAll = false },
-		func(r *WriteRequest) { r.FeedbackID = strings.Repeat("x", 257) },
+		func(r *WriteRequest) { r.FeedbackID = strings.Repeat("界", 86) },
+		func(r *WriteRequest) { r.FeedbackID = "\xff" },
 		func(r *WriteRequest) {
 			r.Kind = "reaction"
 			r.Content = ""
