@@ -1,5 +1,5 @@
-github.com/angelmsger/agent-cli-kit v0.8.1 h1:uC8xq710i7NNLivYrd+hKi+FiJuPezXSR7mmLTk6Wbg=
-github.com/angelmsger/agent-cli-kit v0.8.1/go.mod h1:hIEFgstZp/Okb2y1AQxcjGYZhwZYUaO8Vagi+DOwvsU=
+github.com/angelmsger/agent-cli-kit v0.9.1 h1:BC1Ml+5iINKhYBoVnwzSZlk7CQIXvR/w6VQ/0zD0esE=
+github.com/angelmsger/agent-cli-kit v0.9.1/go.mod h1:hIEFgstZp/Okb2y1AQxcjGYZhwZYUaO8Vagi+DOwvsU=
 github.com/cpuguy83/go-md2man/v2 v2.0.6/go.mod h1:oOW0eioCTA6cOiMLiUPZOpcVxMig6NIQQ7OS05n1F4g=
 github.com/danieljoos/wincred v1.2.3 h1:v7dZC2x32Ut3nEfRH+vhoZGvN72+dQ/snVXo/vMFLdQ=
 github.com/danieljoos/wincred v1.2.3/go.mod h1:6qqX0WNrS4RzPZ1tnroDzq9kY3fu1KwE7MRLQK4X0bs=

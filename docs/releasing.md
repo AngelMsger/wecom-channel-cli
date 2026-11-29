@@ -135,9 +135,13 @@ The environment identity described above does not add a step or an approval.
 The stronger checksum installer and the connector's Unix-only platform boundary
 remain product-specific requirements.
 
+## Version 0.7.1
+
+Version 0.7.1 includes the standalone workspace guide and uses agent-cli-kit v0.9.1. See the [upgrade notes](release-notes.md).
+
 ## Version 0.7.0
 
-Version 0.7.0 adds interactive proposal review and opt-in direct writes for local operators. It embeds companion Skill 0.1.19. See the [upgrade notes](release-notes.md).
+Version 0.7.0 adds interactive proposal review and opt-in direct writes for local operators. It embeds companion Skill 0.1.19. See the [0.7.0 upgrade notes](https://github.com/AngelMsger/wecom-channel-cli/blob/v0.7.0/docs/release-notes.md).
 
 ## Version 0.6.1
 
