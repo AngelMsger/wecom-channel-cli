@@ -135,10 +135,16 @@ The environment identity described above does not add a step or an approval.
 The stronger checksum installer and the connector's Unix-only platform boundary
 remain product-specific requirements.
 
+## Version 0.8.2
+
+Version 0.8.2 upgrades `agent-cli-kit` to `v0.10.0` for Linux and Unix Secret
+Service probing and automatic `0600` credentials-file fallback. The bundled
+companion Skill remains 0.1.21. See the [upgrade notes](release-notes.md).
+
 ## Version 0.8.1
 
 Version 0.8.1 aligns companion Skill refresh with the other family installers.
-It embeds Skill 0.1.21. See the [upgrade notes](release-notes.md).
+It embeds Skill 0.1.21. See the [0.8.1 upgrade notes](https://github.com/AngelMsger/wecom-channel-cli/blob/v0.8.1/docs/release-notes.md).
 
 ## Version 0.8.0
 
