@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.8.2] - 2026-12-20
+
+- Upgrade `agent-cli-kit` to `v0.10.0` so Linux and Unix environments without a
+  Freedesktop Secret Service daemon or collection automatically fall back to the
+  `0600` credentials file instead of failing `connect` credential storage with
+  `CREDENTIAL_SAVE_FAILED` (without spawning `dbus-launch`).
+- Bump the pinned Go toolchain in `go.mod` to `go1.27.5` so `make vuln` reports
+  zero vulnerabilities.
+
 ## [0.8.1] - 2026-11-30
 
 - Make `skill install` refresh the managed `wecom-channel/SKILL.md` in one step. Existing scripts may still pass `--overwrite`. Installation reports the resulting version alignment and gives a destination hint when it detects no hosts.
@@ -315,7 +324,8 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.2...HEAD
+[0.8.2]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.1...v0.8.0
 [0.7.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.0...v0.7.1
