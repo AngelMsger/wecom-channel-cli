@@ -135,6 +135,12 @@ The environment identity described above does not add a step or an approval.
 The stronger checksum installer and the connector's Unix-only platform boundary
 remain product-specific requirements.
 
+## Version 0.8.3
+
+Version 0.8.3 adopts `agent-cli-kit v0.10.1` for cross-session keychain
+protection, private credential file replacement and Secret Service compatibility.
+Fresh headless accounts still use files. The bundled Skill remains at 0.1.21.
+
 ## Version 0.8.2
 
 Version 0.8.2 upgrades `agent-cli-kit` to `v0.10.0` for Linux and Unix Secret
