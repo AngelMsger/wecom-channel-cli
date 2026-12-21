@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.8.3] - 2026-12-21
+
+- Upgrade `agent-cli-kit` to `v0.10.1`. A headless session sharing a config
+  directory now reports incomplete replacement or logout for credentials
+  recorded in an unavailable keychain. Fresh headless accounts still use
+  the file fallback without launching D-Bus. Unix file replacement restores
+  mode `0600`. Secret Service providers can expose `login` without `ReadAlias`,
+  and malformed collection lists cause a storage error.
+
 ## [0.8.2] - 2026-12-20
 
 - Upgrade `agent-cli-kit` to `v0.10.0` so Linux and Unix environments without a
@@ -324,7 +333,8 @@ Published from `3a65bf9` through GitHub Actions with npm provenance.
 - Media transfer, content edits/deletes, forwarded chat expansion, Windows and
   channel long connections are not implemented. Deployment must sandbox the agent.
 
-[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.2...HEAD
+[Unreleased]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.3...HEAD
+[0.8.3]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.2...v0.8.3
 [0.8.2]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.1...v0.8.2
 [0.8.1]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/AngelMsger/wecom-channel-cli/compare/v0.7.1...v0.8.0
